@@ -1,0 +1,121 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Examly - Your AI Study Planner</title>
+
+    <link rel="stylesheet" href="/static/css/styles.css">
+</head>
+
+<body>
+
+    <header class="header">
+        <h1 class="logo">Examly</h1>
+
+        <nav class="navigation">
+            <button class="nav-button active" id="ai-nav-button">
+                AI Assistant
+            </button>
+
+            <button class="nav-button" id="plans-nav-button">
+                Study Plans
+            </button>
+
+            <button class="nav-button" id="calendar-nav-button">
+                Calendar
+            </button>
+        </nav>
+    </header>
+
+    <main class="main-content">
+
+        <section class="welcome-section">
+            <h2>Your personal study planner.</h2>
+            <p>Plan smarter, study better, and feel prepared for every exam.</p>
+        </section>
+
+        <section class="planner-card">
+
+            <h2>Create a study plan</h2>
+
+            <div class="form-group">
+                <label for="exam-name">What exam are you preparing for?</label>
+                <input
+                    type="text"
+                    id="exam-name"
+                    placeholder="e.g. MAT137 Final Exam"
+                >
+            </div>
+
+            <div class="form-group">
+                <label for="exam-date">When is your exam?</label>
+                <input type="date" id="exam-date">
+            </div>
+
+            <div class="form-group">
+                <label for="study-hours">How many hours can you study per day?</label>
+                <input
+                    type="number"
+                    id="study-hours"
+                    min="1"
+                    max="24"
+                    placeholder="e.g. 3"
+                >
+            </div>
+
+            <div class="form-group">
+                <label for="study-topics">What topics do you need to study?</label>
+                <textarea
+                    id="study-topics"
+                    placeholder="Enter your chapters, topics, or syllabus..."
+                ></textarea>
+            </div>
+
+            <button class="generate-button" id="generate-button">
+                Generate my study plan
+            </button>
+
+        </section>
+
+        <section class="result-section" id="result-section" hidden>
+
+            <h2>Your Study Plan</h2>
+
+            <p id="plan-description"></p>
+
+            <div class="progress-container">
+
+                <div class="progress-information">
+                    <span>Study progress</span>
+                    <span id="progress-text">0%</span>
+                </div>
+
+                <div class="progress-bar">
+                    <div id="progress-fill"></div>
+                </div>
+
+            </div>
+
+            <div id="study-plan"></div>
+
+        </section>
+
+        <section class="study-plans-section" id="study-plans-section" hidden>
+
+            <h2>My Study Plans</h2>
+
+            <p>View and manage all your saved study plans.</p>
+
+            <!-- All saved study plans will appear here -->
+            <div id="study-plans-list"></div>
+
+        </section>
+
+
+    </main>
+
+    <script src="/static/js/main.js"></script>
+</body>
+</html>
