@@ -1,19 +1,26 @@
-
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
+    <!-- Define the character encoding and responsive viewport -->
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <!-- Browser tab title -->
     <title>Examly - Your AI Study Planner</title>
 
+    <!-- Link the external CSS stylesheet -->
     <link rel="stylesheet" href="/static/css/styles.css">
 </head>
 
 <body>
-
+    <!-- HEADER AND NAVIGATION -->
     <header class="header">
+
+        <!-- Application logo -->
         <h1 class="logo">Examly</h1>
 
+        <!-- Navigation buttons for switching between pages -->
         <nav class="navigation">
             <button class="nav-button active" id="ai-nav-button">
                 AI Assistant
@@ -29,19 +36,31 @@
         </nav>
     </header>
 
+    <!-- Main Content Pages -->
     <main class="main-content">
 
+        <!-- PAGE 1: AI ASSISTANT (for study plan generation) -->
+
+        <!-- Welcome message -->
         <section class="welcome-section">
+
             <h2>Your personal study planner.</h2>
+
             <p>Plan smarter, study better, and feel prepared for every exam.</p>
+
         </section>
 
+        <!-- Form for creating a new study plan -->
         <section class="planner-card">
 
             <h2>Create a study plan</h2>
 
+            <!-- Exam name input -->
             <div class="form-group">
-                <label for="exam-name">What exam are you preparing for?</label>
+                <label for="exam-name">
+                    What exam are you preparing for?
+                </label>
+
                 <input
                     type="text"
                     id="exam-name"
@@ -49,13 +68,25 @@
                 >
             </div>
 
+            <!-- Exam date input -->
             <div class="form-group">
-                <label for="exam-date">When is your exam?</label>
-                <input type="date" id="exam-date">
+                <label for="exam-date">
+                    When is your exam?
+                </label>
+
+                <input
+                    type="date"
+                    id="exam-date"
+                >
             </div>
 
+            <!-- Daily study hours input -->
             <div class="form-group">
-                <label for="study-hours">How many hours can you study per day?</label>
+
+                <label for="study-hours">
+                    How many hours can you study per day?
+                </label>
+
                 <input
                     type="number"
                     id="study-hours"
@@ -65,26 +96,33 @@
                 >
             </div>
 
+            <!-- Topics or syllabus input -->
             <div class="form-group">
-                <label for="study-topics">What topics do you need to study?</label>
+                <label for="study-topics">
+                    What topics do you need to study?
+                </label>
+
                 <textarea
                     id="study-topics"
                     placeholder="Enter your chapters, topics, or syllabus..."
                 ></textarea>
             </div>
 
+            <!-- Button that generates a new study plan -->
             <button class="generate-button" id="generate-button">
                 Generate my study plan
             </button>
 
         </section>
 
+        <!-- Display the currently selected study plan -->
         <section class="result-section" id="result-section" hidden>
-
             <h2>Your Study Plan</h2>
 
+            <!-- Description of the selected exam -->
             <p id="plan-description"></p>
 
+            <!-- Overall study completion progress -->
             <div class="progress-container">
 
                 <div class="progress-information">
@@ -92,30 +130,77 @@
                     <span id="progress-text">0%</span>
                 </div>
 
+                <!-- Visual progress bar -->
                 <div class="progress-bar">
                     <div id="progress-fill"></div>
                 </div>
-
             </div>
 
+            <!-- Study tasks will be generated here using JavaScript -->
             <div id="study-plan"></div>
 
         </section>
 
-        <section class="study-plans-section" id="study-plans-section" hidden>
+        <!-- PAGE 2: Study Plans List -->
 
+        <section class="study-plans-section" id="study-plans-section" hidden>
             <h2>My Study Plans</h2>
 
             <p>View and manage all your saved study plans.</p>
 
             <!-- All saved study plans will appear here -->
             <div id="study-plans-list"></div>
-
         </section>
 
+        <!-- PAGE 3: CALENDAR -->
 
+        <section class="calendar-section" id="calendar-section" hidden>
+            <h2>My Calendar</h2>
+
+            <p>View your upcoming study tasks and exam dates.</p>
+
+            <!-- Calendar navigation: move between months -->
+            <div class="calendar-header">
+                <button id="previous-month-button">
+                    Previous
+                </button>
+
+                <!-- JavaScript will display the current month and year -->
+                <h3 id="calendar-month-year"></h3>
+
+                <button id="next-month-button">
+                    Next
+                </button>
+            </div>
+
+            <!-- Labels for the seven days of the week -->
+            <div class="calendar-weekdays">
+                <div>Sun</div>
+                <div>Mon</div>
+                <div>Tue</div>
+                <div>Wed</div>
+                <div>Thu</div>
+                <div>Fri</div>
+                <div>Sat</div>
+            </div>
+
+            <!-- JavaScript will generate the calendar dates here -->
+            <div class="calendar-days" id="calendar-days"></div>
+
+            <!-- Display tasks scheduled for the selected date -->
+            <div class="selected-date-section">
+                <h3 id="selected-date-title">
+                    Select a date to view your tasks
+                </h3>
+
+                <!-- Tasks for the selected date will appear here -->
+                <div id="selected-date-tasks"></div>
+            </div>
+        </section>
     </main>
 
+    <!-- Load the JavaScript file after the HTML elements -->
     <script src="/static/js/main.js"></script>
+
 </body>
 </html>

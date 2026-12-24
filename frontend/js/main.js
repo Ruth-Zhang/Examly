@@ -30,6 +30,30 @@ const welcomeSection = document.querySelector(".welcome-section");
 const plannerCard = document.querySelector(".planner-card");
 const studyPlansSection = document.getElementById("study-plans-section");
 
+// Find the Calendar page section
+const calendarSection = document.getElementById("calendar-section");
+
+// Find the calendar navigation buttons
+const previousMonthButton = document.getElementById("previous-month-button");
+const nextMonthButton = document.getElementById("next-month-button");
+
+// Find the calendar display elements
+const calendarMonthYear = document.getElementById("calendar-month-year");
+const calendarDays = document.getElementById("calendar-days");
+
+// Find the selected date's task display elements
+const selectedDateTitle = document.getElementById("selected-date-title");
+const selectedDateTasks = document.getElementById("selected-date-tasks");
+
+// Track the month and date currently shown in the calendar
+const today = new Date();
+let displayedCalendarMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+let selectedCalendarDate = new Date(
+    today.getFullYear(),
+    today.getMonth(),
+    today.getDate()
+);
+
 // Switch between the AI Assistant and Study Plans pages
 function showPage(page) {
 
@@ -38,6 +62,7 @@ function showPage(page) {
     plannerCard.hidden = true;
     resultSection.hidden = true;
     studyPlansSection.hidden = true;
+    calendarSection.hidden = true;
 
     // Remove the active style from all navigation buttons
     aiNavButton.classList.remove("active");
@@ -57,6 +82,11 @@ function showPage(page) {
     } else if (page === "plans") {
         studyPlansSection.hidden = false;
         plansNavButton.classList.add("active");
+    } else if (page === "calendar") {
+
+        calendarSection.hidden = false;
+        calendarNavButton.classList.add("active");
+        displayCalendar();
     }
 }
 
@@ -69,6 +99,127 @@ plansNavButton.addEventListener("click", function() {
     showPage("plans");
 });
 
+// Switch to the Calendar page
+calendarNavButton.addEventListener("click", function() {
+    showPage("calendar");
+});
+
+previousMonthButton.addEventListener("click", function() {
+    displayedCalendarMonth.setMonth(displayedCalendarMonth.getMonth() - 1);
+    displayCalendar();
+});
+
+nextMonthButton.addEventListener("click", function() {
+    displayedCalendarMonth.setMonth(displayedCalendarMonth.getMonth() + 1);
+    displayCalendar();
+});
+
+function isSameDate(firstDate, secondDate) {
+    return firstDate.getFullYear() === secondDate.getFullYear() &&
+        firstDate.getMonth() === secondDate.getMonth() &&
+        firstDate.getDate() === secondDate.getDate();
+}
+
+function getTasksForDate(date) {
+    return studyPlans.flatMap(function(plan) {
+        return plan.tasks
+            .filter(function(task) {
+                return isSameDate(new Date(task.date), date);
+            })
+            .map(function(task) {
+                return { ...task, examName: plan.examName };
+            });
+    });
+}
+
+function displayCalendar() {
+    const year = displayedCalendarMonth.getFullYear();
+    const month = displayedCalendarMonth.getMonth();
+    const firstWeekday = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+    calendarMonthYear.textContent = displayedCalendarMonth.toLocaleDateString(
+        "en-CA",
+        { month: "long", year: "numeric" }
+    );
+    calendarDays.replaceChildren();
+
+    for (let blankDay = 0; blankDay < firstWeekday; blankDay++) {
+        const emptyCell = document.createElement("div");
+        emptyCell.classList.add("calendar-empty-day");
+        calendarDays.appendChild(emptyCell);
+    }
+
+    for (let day = 1; day <= daysInMonth; day++) {
+        const date = new Date(year, month, day);
+        const dateButton = document.createElement("button");
+        dateButton.type = "button";
+        dateButton.classList.add("calendar-day");
+        dateButton.textContent = String(day);
+        dateButton.setAttribute("aria-label", date.toLocaleDateString(
+            "en-CA",
+            { year: "numeric", month: "long", day: "numeric" }
+        ));
+
+        // Highlight today's date
+        if (isSameDate(date, today)) {
+            dateButton.classList.add("today");
+        }
+        // Highlight the date currently selected by the user
+        if (isSameDate(date, selectedCalendarDate)) {
+            dateButton.classList.add("selected");
+        }
+        
+        if (getTasksForDate(date).length > 0) {
+            dateButton.classList.add("has-tasks");
+        }
+
+        dateButton.addEventListener("click", function() {
+            selectedCalendarDate = date;
+            displayCalendar();
+        });
+        calendarDays.appendChild(dateButton);
+    }
+
+    displaySelectedDateTasks();
+}
+
+function displaySelectedDateTasks() {
+    selectedDateTitle.textContent = selectedCalendarDate.toLocaleDateString(
+        "en-CA",
+        { weekday: "long", month: "long", day: "numeric", year: "numeric" }
+    );
+    selectedDateTasks.replaceChildren();
+
+    const tasks = getTasksForDate(selectedCalendarDate);
+    const exams = studyPlans.filter(function(plan) {
+        return plan.examDate === [
+            selectedCalendarDate.getFullYear(),
+            String(selectedCalendarDate.getMonth() + 1).padStart(2, "0"),
+            String(selectedCalendarDate.getDate()).padStart(2, "0")
+        ].join("-");
+    });
+
+    if (tasks.length === 0 && exams.length === 0) {
+        const emptyMessage = document.createElement("p");
+        emptyMessage.textContent = "No study tasks or exams scheduled.";
+        selectedDateTasks.appendChild(emptyMessage);
+        return;
+    }
+
+    exams.forEach(function(plan) {
+        const exam = document.createElement("p");
+        exam.textContent = plan.examName + " exam";
+        selectedDateTasks.appendChild(exam);
+    });
+
+    tasks.forEach(function(task) {
+        const taskItem = document.createElement("p");
+        taskItem.textContent =
+            task.examName + ": " + task.title + " (" + task.hours + " hours)";
+        selectedDateTasks.appendChild(taskItem);
+    });
+}
 
 // 3. Listen for the Generate button click
 generateButton.addEventListener("click", function() {
@@ -185,11 +336,11 @@ generateButton.addEventListener("click", function() {
         JSON.stringify(studyPlans)
     );
 
+    // Refresh the Study Plans page
+    displayStudyPlans();
+
     // Display the study plan
     displayStudyPlan();
-
-    console.log("Study plan function executed!");
-
 });
 
 
