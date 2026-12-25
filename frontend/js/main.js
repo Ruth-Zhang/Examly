@@ -222,7 +222,7 @@ function displaySelectedDateTasks() {
 }
 
 // 3. Listen for the Generate button click
-generateButton.addEventListener("click", function() {
+generateButton.addEventListener("click", async function() {
 
     // Get the user's information
     const examName = examNameInput.value.trim();
@@ -312,35 +312,51 @@ generateButton.addEventListener("click", function() {
     console.log("Tasks created:", studyTasks);
     console.log("Number of tasks:", studyTasks.length);
 
-    // Create a unique ID for the new study plan
-    const newPlanId = Date.now();
+    // Prepare the study plan data for the backend
+    const requestData = {
+        exam_name: examName,
+        exam_date: examDate,
+        study_hours: studyHours,
 
-    // Create a new study plan object
-    const newStudyPlan = {
-        id: newPlanId,
-        examName: examName,
-        examDate: examDate,
-        studyHours: studyHours,
-        tasks: studyTasks
+        tasks: studyTasks.map(function(task) {
+            return {
+                title: task.title,
+
+                date: [
+                    task.date.getFullYear(),
+                    String(task.date.getMonth() + 1).padStart(2, "0"),
+                    String(task.date.getDate()).padStart(2, "0")
+                ].join("-"),
+
+                completed: task.completed,
+                hours: task.hours
+            };
+        })
     };
 
-    // Add the new plan to our collection
-    studyPlans.push(newStudyPlan);
+    try {
+        // Send the new study plan to FastAPI
+        const response = await fetch("/api/study-plans", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(requestData)
+        });
 
-    // Set the new plan as the currently selected plan
-    currentPlanId = newPlanId;
+        if (!response.ok) {
+            throw new Error("Failed to save study plan.");
+        }
 
-    // Save all study plans
-    localStorage.setItem(
-        "studyPlans",
-        JSON.stringify(studyPlans)
-    );
+        // Reload study plans, including their database IDs
+        await loadStudyPlans();
 
-    // Refresh the Study Plans page
-    displayStudyPlans();
+        console.log("Study plan saved successfully!");
 
-    // Display the study plan
-    displayStudyPlan();
+    } catch (error) {
+        console.error("Error saving study plan:", error);
+        alert("Unable to save your study plan. Please try again.");
+    }
 });
 
 
@@ -385,29 +401,40 @@ function displayStudyPlan() {
             task.title + " (" + task.hours + " hours)";
 
         
-    // Listen for checkbox changes
-    checkbox.addEventListener("change", function() {
+    checkbox.addEventListener("change", async function() {
+        const newCompletedStatus = checkbox.checked;
 
-        // Update the task's completion status
-        task.completed = checkbox.checked;
+        try {
+            // Send the updated completion status to FastAPI
+            const response = await fetch(`/api/tasks/${task.id}`, {
+                method: "PUT",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    completed: newCompletedStatus
+                })
+            });
 
-        // Find the currently selected study plan
-        const currentPlan = studyPlans.find(
-            plan => plan.id === currentPlanId
-        );
+            if (!response.ok) {
+                throw new Error("Failed to update task.");
+            }
 
-        // Update its tasks
-        currentPlan.tasks = studyTasks;
+            // Update the task in our frontend only after the backend succeeds
+            task.completed = newCompletedStatus;
 
-        // Save all study plans
-        localStorage.setItem(
-            "studyPlans",
-            JSON.stringify(studyPlans)
-        );
+            updateProgress();
 
-        // Update the progress bar
-        updateProgress();
+            console.log("Task completion updated successfully!");
 
+        } catch (error) {
+            console.error("Error updating task:", error);
+
+            // Restore the checkbox if the database update failed
+            checkbox.checked = !newCompletedStatus;
+
+            alert("Unable to update task completion. Please try again.");
+        }
     });
 
         // Assemble the card
@@ -485,41 +512,40 @@ function displayStudyPlans() {
         planCard.appendChild(planProgress);
 
         // Delete the study plan when the button is clicked
-        deleteButton.addEventListener("click", function(event) {
-
-            // Prevent the card's click event from running
+        deleteButton.addEventListener("click", async function(event) {
             event.stopPropagation();
 
-            // Ask for confirmation
-            const confirmDelete = confirm(
-                "Are you sure you want to delete " + plan.examName + "?"
-            );
+            try {
+                // Send a DELETE request to FastAPI
+                const response = await fetch(`/api/study-plans/${plan.id}`, {
+                    method: "DELETE"
+                });
 
-            if (!confirmDelete) {
-                return;
+                if (!response.ok) {
+                    throw new Error("Failed to delete study plan.");
+                }
+
+                // Remove the plan from our frontend array
+                studyPlans = studyPlans.filter(function(savedPlan) {
+                    return savedPlan.id !== plan.id;
+                });
+
+                // If the deleted plan was selected, clear the current display
+                if (currentPlanId === plan.id) {
+                    currentPlanId = null;
+                    studyTasks = [];
+                    resultSection.hidden = true;
+                }
+
+                // Refresh the Study Plans page
+                displayStudyPlans();
+
+                console.log("Study plan deleted successfully!");
+
+            } catch (error) {
+                console.error("Error deleting study plan:", error);
+                alert("Unable to delete study plan. Please try again.");
             }
-
-            // Remove the selected plan from the array
-            studyPlans = studyPlans.filter(function(savedPlan) {
-                return savedPlan.id !== plan.id;
-            });
-
-            // Update localStorage
-            localStorage.setItem(
-                "studyPlans",
-                JSON.stringify(studyPlans)
-            );
-
-            // If the deleted plan was currently selected, clear it
-            if (currentPlanId === plan.id) {
-                currentPlanId = null;
-                studyTasks = [];
-                studyPlanContainer.replaceChildren();
-                resultSection.hidden = true;
-            }
-
-            // Refresh the list of study plans
-            displayStudyPlans();
         });
 
         planCard.appendChild(deleteButton);
@@ -573,68 +599,81 @@ function updateProgress() {
         percentage + "%";
 }
 
+// Convert a date string into a local JavaScript Date object
+function parseLocalDate(dateString) {
+    const [year, month, day] = dateString.split("-").map(Number);
 
-// Load all saved study plans when the page opens
-const savedPlans = localStorage.getItem("studyPlans");
+    return new Date(year, month - 1, day);
+}
 
-if (savedPlans) {
-    // Restore all saved plans
-    studyPlans = JSON.parse(savedPlans).map(function(plan) {
-        return {
-            ...plan,
-            tasks: plan.tasks.map(function(task) {
-                return {
-                    ...task,
-                    date: new Date(task.date)
-                };
-            })
-        };
-    });
 
-} else {
-    // Check whether there is an older single plan to preserve
-    const oldSavedPlan = localStorage.getItem("studyPlan");
+// Convert a study plan from the backend format
+// into the format our frontend uses
+function convertStudyPlan(plan) {
 
-    if (oldSavedPlan) {
-        const oldPlan = JSON.parse(oldSavedPlan);
+    return {
+        id: plan.id,
+        examName: plan.exam_name,
+        examDate: plan.exam_date,
+        studyHours: plan.study_hours,
 
-        oldPlan.id = Date.now();
-
-        oldPlan.tasks = oldPlan.tasks.map(function(task) {
+        tasks: plan.tasks.map(function(task) {
             return {
-                ...task,
-                date: new Date(task.date)
+                id: task.id,
+                title: task.title,
+                date: parseLocalDate(task.date),
+                completed: Boolean(task.completed),
+                hours: task.hours
             };
-        });
+        })
+    };
+}
 
-        studyPlans = [oldPlan];
+// Retrieve study plans from the FastAPI backend
+async function loadStudyPlans() {
 
-        // Save the old plan in the new format
-        localStorage.setItem(
-            "studyPlans",
-            JSON.stringify(studyPlans)
-        );
+    try {
+        const response = await fetch("/api/study-plans");
+
+        if (!response.ok) {
+            throw new Error("Failed to load study plans.");
+        }
+
+        const data = await response.json();
+
+        // Convert backend data into our frontend format
+        studyPlans = data.map(convertStudyPlan);
+
+        // Display all saved study plans
         displayStudyPlans();
+
+        // Select the most recently created study plan
+        if (studyPlans.length > 0) {
+
+            const currentPlan = studyPlans[studyPlans.length - 1];
+
+            currentPlanId = currentPlan.id;
+            studyTasks = currentPlan.tasks;
+
+            planDescription.textContent =
+                currentPlan.examName +
+                " | " +
+                currentPlan.studyHours +
+                " hours per day";
+
+            displayStudyPlan();
+
+        } else {
+            currentPlanId = null;
+            studyTasks = [];
+            resultSection.hidden = true;
+        }
+
+    } catch (error) {
+        console.error("Error loading study plans:", error);
+        alert("Unable to load your study plans. Please try again.");
     }
 }
 
-// Display the first saved plan, if one exists
-if (studyPlans.length > 0) {
-
-    currentPlanId = studyPlans[studyPlans.length - 1].id;
-
-    const currentPlan = studyPlans.find(
-        plan => plan.id === currentPlanId
-    );
-
-    studyTasks = currentPlan.tasks;
-
-    planDescription.textContent =
-        currentPlan.examName +
-        " | " +
-        currentPlan.studyHours +
-        " hours per day";
-
-    displayStudyPlan();
-}
-displayStudyPlans();
+// Load study plans from the backend when the page opens
+loadStudyPlans();

@@ -49,23 +49,165 @@ def create_tables():
     connection.commit()
     connection.close()
 
-if __name__ == "__main__":
-    create_tables()
-
+def save_study_plan(exam_name, exam_date, study_hours, tasks):
+    # Open a database connection
     connection = get_connection()
     cursor = connection.cursor()
 
-    cursor.execute("""
-        SELECT name
-        FROM sqlite_master
-        WHERE type = 'table';
-    """)
+    try:
+        # Insert the study plan
+        cursor.execute("""
+            INSERT INTO study_plans
+            (exam_name, exam_date, study_hours)
+            VALUES (?, ?, ?)
+        """, (exam_name, exam_date, study_hours))
 
-    tables = cursor.fetchall()
+        # Get the ID automatically assigned to the new plan
+        plan_id = cursor.lastrowid
 
-    print("Tables in Examly database:")
+        # Insert each task belonging to this plan
+        for task in tasks:
+            cursor.execute("""
+                INSERT INTO study_tasks
+                (plan_id, title, date, completed, hours)
+                VALUES (?, ?, ?, ?, ?)
+            """, (
+                plan_id,
+                task["title"],
+                task["date"],
+                int(task["completed"]),
+                task["hours"]
+            ))
 
-    for table in tables:
-        print(table["name"])
+        # Save all changes
+        connection.commit()
+
+        return plan_id
+
+    except Exception:
+        # Undo changes if something goes wrong
+        connection.rollback()
+        raise
+
+    finally:
+        # Always close the connection
+        connection.close()
+
+def get_all_study_plans():
+    # Open a database connection
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    # Retrieve all study plans
+    cursor.execute("SELECT * FROM study_plans")
+
+    plans = cursor.fetchall()
+
+    # Store the plans and their tasks
+    result = []
+
+    for plan in plans:
+
+        # Retrieve tasks belonging to this plan
+        cursor.execute("""
+            SELECT * FROM study_tasks
+            WHERE plan_id = ?
+        """, (plan["id"],))
+
+        tasks = cursor.fetchall()
+
+        # Convert the plan and its tasks into dictionaries
+        plan_data = dict(plan)
+        plan_data["tasks"] = [dict(task) for task in tasks]
+
+        result.append(plan_data)
 
     connection.close()
+
+    return result
+
+def update_task_completion(task_id, completed):
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    try:
+        cursor.execute("""
+            UPDATE study_tasks
+            SET completed = ?
+            WHERE id = ?
+        """, (int(completed), task_id))
+
+        connection.commit()
+
+        return cursor.rowcount > 0
+
+    except Exception:
+        connection.rollback()
+        raise
+
+    finally:
+        connection.close()
+
+def delete_study_plan(plan_id):
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    try:
+        cursor.execute("""
+            DELETE FROM study_plans
+            WHERE id = ?
+        """, (plan_id,))
+
+        connection.commit()
+
+        return cursor.rowcount > 0
+
+    except Exception:
+        connection.rollback()
+        raise
+
+    finally:
+        connection.close()
+
+if __name__ == "__main__":
+    create_tables()
+
+    # Create a temporary test plan
+    test_tasks = [
+        {
+            "title": "Test task 1",
+            "date": "2027-01-10",
+            "completed": False,
+            "hours": 2
+        },
+        {
+            "title": "Test task 2",
+            "date": "2027-01-11",
+            "completed": False,
+            "hours": 2
+        }
+    ]
+
+    test_plan_id = save_study_plan(
+        "DELETE TEST",
+        "2027-01-15",
+        2,
+        test_tasks
+    )
+
+    print("Created test plan:", test_plan_id)
+
+    # Delete the test plan
+    deleted = delete_study_plan(test_plan_id)
+
+    print("Successfully deleted:", deleted)
+
+    # Check whether the plan still exists
+    plans = get_all_study_plans()
+
+    remaining_test_plans = [
+        plan for plan in plans
+        if plan["id"] == test_plan_id
+    ]
+
+    print("Remaining test plans:", len(remaining_test_plans))
