@@ -215,6 +215,65 @@ body {
     color: #899895;
 }
 
+#selected-plan-header .plan-action-button,
+.task-action-button {
+    padding: 8px 12px;
+    border: 1px solid #d7e2df;
+    border-radius: 8px;
+    background: white;
+    color: #28776c;
+    cursor: pointer;
+}
+
+#selected-plan-header .plan-action-button:hover,
+.task-action-button:hover {
+    background: #e2f1ed;
+}
+
+.study-task-item {
+    margin: 12px 0;
+    padding: 16px;
+    border: 1px solid #e2eae8;
+    border-radius: 12px;
+    background: white;
+}
+
+.study-task-item h3 {
+    margin-top: 0;
+}
+
+.task-schedule-form {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid #e2eae8;
+}
+
+.task-schedule-form[hidden] {
+    display: none;
+}
+
+.task-schedule-form label {
+    display: grid;
+    gap: 6px;
+    color: #526765;
+    font-weight: bold;
+}
+
+.task-schedule-form input {
+    min-width: 0;
+    padding: 9px;
+    border: 1px solid #d7e2df;
+    border-radius: 8px;
+    font: inherit;
+}
+
+.task-schedule-form button {
+    justify-self: start;
+}
+
 /* Calendar */
 .calendar-section {
     padding: 32px;
@@ -406,6 +465,10 @@ body {
     .calendar-day {
         padding: 7px;
         font-size: 14px;
+    }
+
+    .task-schedule-form {
+        grid-template-columns: 1fr;
     }
 
     .calendar-day.has-tasks::after {

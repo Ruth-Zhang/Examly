@@ -1,38 +1,43 @@
-// 1. Find the form elements
-const examNameInput = document.getElementById("exam-name");
-const examDateInput = document.getElementById("exam-date");
-const studyHoursInput = document.getElementById("study-hours");
-const studyTopicsInput = document.getElementById("study-topics");
-const generateButton = document.getElementById("generate-button");
+// 1. Find the chatbot elements
+const chatbotPage = document.querySelector(".chatbot-page");
+const chatMessages = document.getElementById("chat-messages");
+const chatInput = document.getElementById("chat-input");
+const sendButton = document.getElementById("send-button");
+const attachmentButton = document.getElementById("attachment-button");
+
+// Find the Study Plans page elements
 const studyPlansList = document.getElementById("study-plans-list");
+const studyPlansSection = document.getElementById("study-plans-section");
+
+// Elements for displaying the selected study plan
+const studyPlanDetails = document.getElementById("study-plan-details");
+const selectedPlanHeader = document.getElementById("selected-plan-header");
+const selectedPlanProgress = document.getElementById("selected-plan-progress");
+const selectedPlanTasks = document.getElementById("selected-plan-tasks");
+
+// Add Task form elements
+const newTaskTitleInput = document.getElementById("new-task-title");
+const newTaskDateInput = document.getElementById("new-task-date");
+const newTaskHoursInput = document.getElementById("new-task-hours");
+const addTaskButton = document.getElementById("add-task-button");
+
 
 // Store all study plans
 let studyPlans = [];
 
-// Store the ID of the currently selected plan
+// Store the currently selected plan
 let currentPlanId = null;
 
-// Store the tasks belonging to the currently selected plan
+// Store the tasks belonging to the selected plan
 let studyTasks = [];
-
-// 2. Find the elements where we will display the study plan
-const resultSection = document.getElementById("result-section");
-const planDescription = document.getElementById("plan-description");
-const studyPlanContainer = document.getElementById("study-plan");
 
 // Find the navigation buttons
 const aiNavButton = document.getElementById("ai-nav-button");
 const plansNavButton = document.getElementById("plans-nav-button");
 const calendarNavButton = document.getElementById("calendar-nav-button");
 
-// Find the main page sections
-const welcomeSection = document.querySelector(".welcome-section");
-const plannerCard = document.querySelector(".planner-card");
-const studyPlansSection = document.getElementById("study-plans-section");
-
 // Find the Calendar page section
 const calendarSection = document.getElementById("calendar-section");
-
 // Find the calendar navigation buttons
 const previousMonthButton = document.getElementById("previous-month-button");
 const nextMonthButton = document.getElementById("next-month-button");
@@ -54,38 +59,35 @@ let selectedCalendarDate = new Date(
     today.getDate()
 );
 
-// Switch between the AI Assistant and Study Plans pages
+// Switch between the three main pages
 function showPage(page) {
 
-    // Hide all page sections first
-    welcomeSection.hidden = true;
-    plannerCard.hidden = true;
-    resultSection.hidden = true;
+    // Hide all pages first
+    chatbotPage.hidden = true;
     studyPlansSection.hidden = true;
     calendarSection.hidden = true;
 
-    // Remove the active style from all navigation buttons
+    // Remove active styling from all navigation buttons
     aiNavButton.classList.remove("active");
     plansNavButton.classList.remove("active");
     calendarNavButton.classList.remove("active");
 
-    // Show the selected page
+    // Display the selected page
     if (page === "ai") {
-        welcomeSection.hidden = false;
-        plannerCard.hidden = false;
 
-        // Only show the result if a plan is currently selected
-        resultSection.hidden = studyTasks.length === 0;
-
+        chatbotPage.hidden = false;
         aiNavButton.classList.add("active");
 
     } else if (page === "plans") {
+
         studyPlansSection.hidden = false;
         plansNavButton.classList.add("active");
+
     } else if (page === "calendar") {
 
         calendarSection.hidden = false;
         calendarNavButton.classList.add("active");
+
         displayCalendar();
     }
 }
@@ -113,6 +115,9 @@ nextMonthButton.addEventListener("click", function() {
     displayedCalendarMonth.setMonth(displayedCalendarMonth.getMonth() + 1);
     displayCalendar();
 });
+
+// Add Task button event listener
+addTaskButton.addEventListener("click", addNewTask);
 
 function isSameDate(firstDate, secondDate) {
     return firstDate.getFullYear() === secondDate.getFullYear() &&
@@ -221,161 +226,80 @@ function displaySelectedDateTasks() {
     });
 }
 
-// 3. Listen for the Generate button click
-generateButton.addEventListener("click", async function() {
+// Display the details of a selected study plan
+function displaySelectedPlan(plan) {
 
-    // Get the user's information
-    const examName = examNameInput.value.trim();
-    const examDate = examDateInput.value;
-    const studyHours = Number(studyHoursInput.value);
-    
+    // Show the selected plan's details
+    studyPlanDetails.hidden = false;
 
-    // Separate topics using commas, semicolons, or new lines
-    const topics = studyTopicsInput.value
-        .split(/[,;\n]/)
-        .map(topic => topic.trim())
-        .filter(topic => topic !== "");
+    // Clear the previous plan information
+    selectedPlanHeader.replaceChildren();
 
-    // Check that all information is valid
-    if (!examName || !examDate || !studyHours || topics.length === 0) {
-        alert("Please fill in all the fields!");
-        return;
-    }
+    // Display the exam name
+    const planTitle = document.createElement("h2");
+    planTitle.textContent = plan.examName;
 
-    if (studyHours < 1 || studyHours > 24) {
-        alert("Please enter between 1 and 24 study hours.");
-        return;
-    }
+    // Display the exam date
+    const examDate = document.createElement("p");
+    examDate.textContent = "Exam date: " + plan.examDate;
 
-    // Convert the exam date into a JavaScript Date object
-    const [year, month, day] = examDate.split("-").map(Number);
-    const examDay = new Date(year, month - 1, day);
+    // Display available study hours
+    const dailyHours = document.createElement("p");
+    dailyHours.textContent =
+        "Available study time: " + plan.studyHours + " hours per day";
 
-    // Get today's date, with the time set to midnight
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
+    selectedPlanHeader.appendChild(planTitle);
+    selectedPlanHeader.appendChild(examDate);
+    selectedPlanHeader.appendChild(dailyHours);
 
-    // Calculate the number of days available for studying
-    const millisecondsPerDay = 1000 * 60 * 60 * 24;
+    const renamePlanButton = document.createElement("button");
+    renamePlanButton.type = "button";
+    renamePlanButton.textContent = "Rename plan";
+    renamePlanButton.classList.add("plan-action-button");
+    renamePlanButton.addEventListener("click", function() {
+        const newName = prompt("Enter the new exam name:", plan.examName);
 
-    const daysAvailable = Math.round(
-        (examDay - today) / millisecondsPerDay
-    );
-
-    if (daysAvailable <= 0) {
-        alert("Please choose an exam date in the future.");
-        return;
-    }
-
-    // 4. Clear any previously generated study plan
-    studyPlanContainer.replaceChildren();
-
-    // Display the plan description
-    planDescription.textContent =
-        examName + " | " + studyHours + " hours per day";
-
-    // 5. Distribute topics across the available days
-
-    studyTasks = [];
-
-    for (let i = 0; i < daysAvailable; i++) {
-
-        const startIndex = Math.floor(
-            i * topics.length / daysAvailable
-        );
-
-        const endIndex = Math.floor(
-            (i + 1) * topics.length / daysAvailable
-        );
-
-        const dailyTopics = topics.slice(startIndex, endIndex);
-
-        const taskText = dailyTopics.length > 0
-            ? dailyTopics.join(", ")
-            : "Review previous topics";
-
-        // Calculate the study date
-        const studyDate = new Date(today);
-        studyDate.setDate(today.getDate() + i + 1);
-
-        // Create a task object
-        const task = {
-            title: taskText,
-            date: studyDate,
-            completed: false,
-            hours: studyHours
-        };
-
-        // Add the task to our array
-        studyTasks.push(task);
-    }
-    console.log("Tasks created:", studyTasks);
-    console.log("Number of tasks:", studyTasks.length);
-
-    // Prepare the study plan data for the backend
-    const requestData = {
-        exam_name: examName,
-        exam_date: examDate,
-        study_hours: studyHours,
-
-        tasks: studyTasks.map(function(task) {
-            return {
-                title: task.title,
-
-                date: [
-                    task.date.getFullYear(),
-                    String(task.date.getMonth() + 1).padStart(2, "0"),
-                    String(task.date.getDate()).padStart(2, "0")
-                ].join("-"),
-
-                completed: task.completed,
-                hours: task.hours
-            };
-        })
-    };
-
-    try {
-        // Send the new study plan to FastAPI
-        const response = await fetch("/api/study-plans", {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify(requestData)
-        });
-
-        if (!response.ok) {
-            throw new Error("Failed to save study plan.");
+        if (newName === null) {
+            return;
         }
 
-        // Reload study plans, including their database IDs
-        await loadStudyPlans();
+        if (newName.trim() === "") {
+            alert("Exam name cannot be empty.");
+            return;
+        }
 
-        console.log("Study plan saved successfully!");
+        savePlanName(plan, newName.trim());
+    });
+    selectedPlanHeader.appendChild(renamePlanButton);
 
-    } catch (error) {
-        console.error("Error saving study plan:", error);
-        alert("Unable to save your study plan. Please try again.");
-    }
-});
+    // Calculate study progress
+    const completedTasks = plan.tasks.filter(function(task) {
+        return task.completed;
+    }).length;
 
+    const totalTasks = plan.tasks.length;
 
-function displayStudyPlan() {
+    const percentage = totalTasks === 0
+        ? 0
+        : Math.round(completedTasks / totalTasks * 100);
 
-    // Clear the previous schedule
-    studyPlanContainer.replaceChildren();
+    // Display progress
+    selectedPlanProgress.textContent =
+        "Study progress: " + percentage + "% (" +
+        completedTasks + "/" + totalTasks + " tasks completed)";
+
+    // Clear the previous task list
+    selectedPlanTasks.replaceChildren();
 
     // Display each task
-    studyTasks.forEach(function(task, index) {
+    plan.tasks.forEach(function(task) {
 
-        // Create a card
-        const dayCard = document.createElement("div");
-        dayCard.classList.add("study-day");
+        const taskItem = document.createElement("div");
+        taskItem.classList.add("study-task-item");
 
-        // Create the date heading
-        const dayHeading = document.createElement("h3");
-
-        dayHeading.textContent = task.date.toLocaleDateString(
+        // Display the task date
+        const taskDate = document.createElement("h3");
+        taskDate.textContent = task.date.toLocaleDateString(
             "en-CA",
             {
                 weekday: "long",
@@ -384,76 +308,400 @@ function displayStudyPlan() {
             }
         );
 
-        // Create the checkbox
-        const checkboxContainer = document.createElement("div");
-        checkboxContainer.classList.add("task-checkbox");
-
+        // Create a checkbox
         const checkbox = document.createElement("input");
         checkbox.type = "checkbox";
-        checkbox.id = "task-" + index;
         checkbox.checked = task.completed;
 
-        // Create the task label
-        const label = document.createElement("label");
-        label.htmlFor = checkbox.id;
-
-        label.textContent =
+        // Display the task title and hours
+        const taskDescription = document.createElement("label");
+        taskDescription.textContent =
             task.title + " (" + task.hours + " hours)";
 
-        
-    checkbox.addEventListener("change", async function() {
-        const newCompletedStatus = checkbox.checked;
+        // Connect the checkbox to its task description
+        taskDescription.prepend(checkbox);
 
-        try {
-            // Send the updated completion status to FastAPI
-            const response = await fetch(`/api/tasks/${task.id}`, {
+        // Create an Edit button
+        const editButton = document.createElement("button");
+        editButton.textContent = "Edit";
+        editButton.type = "button";
+        editButton.classList.add("task-action-button");
+
+        const scheduleButton = document.createElement("button");
+        scheduleButton.textContent = "Edit date/hours";
+        scheduleButton.type = "button";
+        scheduleButton.classList.add("task-action-button");
+
+        const scheduleForm = document.createElement("form");
+        scheduleForm.classList.add("task-schedule-form");
+        scheduleForm.hidden = true;
+
+        const dateLabel = document.createElement("label");
+        dateLabel.textContent = "Study date";
+        const dateInput = document.createElement("input");
+        dateInput.type = "date";
+        dateInput.required = true;
+        dateInput.value = [
+            task.date.getFullYear(),
+            String(task.date.getMonth() + 1).padStart(2, "0"),
+            String(task.date.getDate()).padStart(2, "0")
+        ].join("-");
+        dateLabel.appendChild(dateInput);
+
+        const hoursLabel = document.createElement("label");
+        hoursLabel.textContent = "Study hours (1-24)";
+        const hoursInput = document.createElement("input");
+        hoursInput.type = "number";
+        hoursInput.min = "1";
+        hoursInput.max = "24";
+        hoursInput.step = "1";
+        hoursInput.required = true;
+        hoursInput.value = String(task.hours);
+        hoursLabel.appendChild(hoursInput);
+
+        const saveScheduleButton = document.createElement("button");
+        saveScheduleButton.type = "submit";
+        saveScheduleButton.textContent = "Save schedule";
+        saveScheduleButton.classList.add("task-action-button");
+
+        const cancelScheduleButton = document.createElement("button");
+        cancelScheduleButton.type = "button";
+        cancelScheduleButton.textContent = "Cancel";
+        cancelScheduleButton.classList.add("task-action-button");
+        cancelScheduleButton.addEventListener("click", function() {
+            scheduleForm.hidden = true;
+        });
+
+        scheduleForm.appendChild(dateLabel);
+        scheduleForm.appendChild(hoursLabel);
+        scheduleForm.appendChild(saveScheduleButton);
+        scheduleForm.appendChild(cancelScheduleButton);
+
+        scheduleButton.addEventListener("click", function() {
+            scheduleForm.hidden = !scheduleForm.hidden;
+        });
+
+        scheduleForm.addEventListener("submit", function(event) {
+            event.preventDefault();
+            saveTaskSchedule(task, plan, dateInput.value, Number(hoursInput.value));
+        });
+
+
+        // Create a Delete button
+        const deleteButton = document.createElement("button");
+        deleteButton.textContent = "Delete";
+        deleteButton.type = "button";
+        deleteButton.classList.add("task-action-button");
+
+        // Delete the task when clicked
+        deleteButton.addEventListener("click", function() {
+
+            const confirmed = confirm(
+                "Are you sure you want to delete this task?"
+            );
+
+            if (!confirmed) {
+                return;
+            }
+
+            deleteTask(task, plan);
+
+        });
+
+
+        // Add the Edit button beside the task
+        editButton.addEventListener("click", function() {
+            const newTitle = prompt("Enter the new task title:", task.title);
+
+            // Stop if the user cancels
+            if (newTitle === null) {
+                return;
+            }
+
+            // Check whether the title is empty
+            if (newTitle.trim() === "") {
+                alert("Task title cannot be empty.");
+                return;
+            }
+
+            // Save the new title
+            saveTaskTitle(task, newTitle.trim(), plan);
+        });
+
+        // Save changes when the checkbox is clicked
+        checkbox.addEventListener("change", async function() {
+            try {
+                const response = await fetch(
+                    `/api/tasks/${task.id}`,
+                    {
+                        method: "PUT",
+                        headers: {
+                            "Content-Type": "application/json"
+                        },
+                        body: JSON.stringify({
+                            completed: checkbox.checked
+                        })
+                    }
+                );
+
+                if (!response.ok) {
+                    throw new Error("Could not update task.");
+                }
+
+                // Update the task in our local data
+                task.completed = checkbox.checked;
+
+                // Refresh the selected plan and its progress
+                displaySelectedPlan(plan);
+                displayStudyPlans();
+
+            } catch (error) {
+                console.error("Error updating task:", error);
+
+                // Restore the previous checkbox state
+                checkbox.checked = task.completed;
+
+                alert("Unable to save your task completion. Please try again.");
+            }
+        });
+
+        taskItem.appendChild(taskDate);
+        taskItem.appendChild(taskDescription);
+        taskItem.appendChild(editButton);
+        taskItem.appendChild(scheduleButton);
+        taskItem.appendChild(deleteButton);
+        taskItem.appendChild(scheduleForm);
+
+        selectedPlanTasks.appendChild(taskItem);
+
+    });
+
+}
+
+async function saveTaskTitle(task, newTitle, plan) {
+
+    try {
+
+        // Send the updated title to the backend
+        const response = await fetch(
+            `/api/tasks/${task.id}/title`,
+            {
                 method: "PUT",
                 headers: {
                     "Content-Type": "application/json"
                 },
                 body: JSON.stringify({
-                    completed: newCompletedStatus
+                    title: newTitle
                 })
-            });
-
-            if (!response.ok) {
-                throw new Error("Failed to update task.");
             }
+        );
 
-            // Update the task in our frontend only after the backend succeeds
-            task.completed = newCompletedStatus;
-
-            updateProgress();
-
-            console.log("Task completion updated successfully!");
-
-        } catch (error) {
-            console.error("Error updating task:", error);
-
-            // Restore the checkbox if the database update failed
-            checkbox.checked = !newCompletedStatus;
-
-            alert("Unable to update task completion. Please try again.");
+        // Check whether the request succeeded
+        if (!response.ok) {
+            throw new Error("Could not update task title.");
         }
-    });
 
-        // Assemble the card
-        checkboxContainer.appendChild(checkbox);
-        checkboxContainer.appendChild(label);
+        // Update the task in our local data
+        task.title = newTitle;
 
-        dayCard.appendChild(dayHeading);
-        dayCard.appendChild(checkboxContainer);
+        // Refresh the selected plan
+        displaySelectedPlan(plan);
+        displayStudyPlans();
 
-        studyPlanContainer.appendChild(dayCard);
+    } catch (error) {
 
-    });
+        console.error("Error updating task title:", error);
 
-    // Update progress when the schedule is displayed
-    updateProgress();
+        alert("Unable to save the new task title. Please try again.");
 
-    // Show the study plan
-    resultSection.hidden = false;
+    }
+
 }
+
+async function saveTaskSchedule(task, plan, date, hours) {
+    if (!date) {
+        alert("Please select a study date.");
+        return;
+    }
+
+    if (!Number.isInteger(hours) || hours < 1 || hours > 24) {
+        alert("Study hours must be between 1 and 24.");
+        return;
+    }
+
+    try {
+        const response = await fetch(`/api/tasks/${task.id}/schedule`, {
+            method: "PUT",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ date: date, hours: hours })
+        });
+
+        if (!response.ok) {
+            throw new Error("Could not update task schedule.");
+        }
+
+        task.date = parseLocalDate(date);
+        task.hours = hours;
+        displaySelectedPlan(plan);
+        displayStudyPlans();
+    } catch (error) {
+        console.error("Error updating task schedule:", error);
+        alert("Unable to update the task schedule. Please try again.");
+    }
+}
+
+async function savePlanName(plan, newName) {
+    try {
+        const response = await fetch(`/api/study-plans/${plan.id}`, {
+            method: "PUT",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({ exam_name: newName })
+        });
+
+        if (!response.ok) {
+            throw new Error("Could not rename study plan.");
+        }
+
+        plan.examName = newName;
+        displaySelectedPlan(plan);
+        displayStudyPlans();
+    } catch (error) {
+        console.error("Error renaming study plan:", error);
+        alert("Unable to rename the study plan. Please try again.");
+    }
+}
+
+
+async function addNewTask() {
+
+    // Make sure a study plan is selected
+    if (currentPlanId === null) {
+        alert("Please select a study plan first.");
+        return;
+    }
+
+    // Get the values entered by the user
+    const title = newTaskTitleInput.value.trim();
+    const date = newTaskDateInput.value;
+    const hours = Number(newTaskHoursInput.value);
+
+    // Validate the task title
+    if (title === "") {
+        alert("Please enter a task title.");
+        return;
+    }
+
+    // Validate the date
+    if (date === "") {
+        alert("Please select a study date.");
+        return;
+    }
+
+    // Validate study hours
+    if (!Number.isInteger(hours) || hours < 1 || hours > 24) {
+        alert("Study hours must be between 1 and 24.");
+        return;
+    }
+
+    try {
+
+        // Send the new task to the backend
+        const response = await fetch(
+            `/api/study-plans/${currentPlanId}/tasks`,
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    title: title,
+                    date: date,
+                    hours: hours
+                })
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error("Could not add the task.");
+        }
+
+        // Find the selected study plan
+        const selectedPlan = studyPlans.find(function(plan) {
+            return plan.id === currentPlanId;
+        });
+
+        // Create the new task in our local data
+        const newTask = {
+            id: (await response.json()).task_id,
+            title: title,
+            date: new Date(date + "T00:00:00"),
+            completed: false,
+            hours: hours
+        };
+
+        // Add the task to the selected plan
+        selectedPlan.tasks.push(newTask);
+
+        // Refresh the displayed plan
+        displaySelectedPlan(selectedPlan);
+        displayStudyPlans();
+
+        // Clear the input fields
+        newTaskTitleInput.value = "";
+        newTaskDateInput.value = "";
+        newTaskHoursInput.value = "1";
+
+    } catch (error) {
+
+        console.error("Error adding task:", error);
+
+        alert("Unable to add the task. Please try again.");
+
+    }
+
+}
+
+
+async function deleteTask(task, plan) {
+
+    try {
+
+        // Send a DELETE request to the backend
+        const response = await fetch(
+            `/api/tasks/${task.id}`,
+            {
+                method: "DELETE"
+            }
+        );
+
+        // Check whether the request succeeded
+        if (!response.ok) {
+            throw new Error("Could not delete task.");
+        }
+
+        // Remove the task from the local study plan
+        plan.tasks = plan.tasks.filter(function(existingTask) {
+            return existingTask.id !== task.id;
+        });
+
+        // Refresh the selected plan
+        displaySelectedPlan(plan);
+        displayStudyPlans();
+
+    } catch (error) {
+
+        console.error("Error deleting task:", error);
+
+        alert("Unable to delete the task. Please try again.");
+
+    }
+
+}
+
 
 function displayStudyPlans() {
 
@@ -534,7 +782,7 @@ function displayStudyPlans() {
                 if (currentPlanId === plan.id) {
                     currentPlanId = null;
                     studyTasks = [];
-                    resultSection.hidden = true;
+                    studyPlanDetails.hidden = true;
                 }
 
                 // Refresh the Study Plans page
@@ -550,54 +798,25 @@ function displayStudyPlans() {
 
         planCard.appendChild(deleteButton);
 
-        // Select this study plan when the card is clicked
+        // Select this study plan when its card is clicked
         planCard.addEventListener("click", function() {
 
-            // Remember which plan the user selected
+            // Remember the selected plan
             currentPlanId = plan.id;
 
-            // Load the selected plan's tasks
+            // Store its tasks
             studyTasks = plan.tasks;
 
-            // Update the plan description
-            planDescription.textContent =
-                plan.examName + " | " +
-                plan.studyHours + " hours per day";
+            // Display its details
+            displaySelectedPlan(plan);
 
-            // Display the selected plan's tasks
-            displayStudyPlan();
-
-            // Switch to the AI Assistant page
-            showPage("ai");
         });
+
         // Add the card to the page
         studyPlansList.appendChild(planCard);
     });
 }
 
-
-function updateProgress() {
-
-    // Count the completed tasks
-    const completedTasks = studyTasks.filter(
-        task => task.completed
-    ).length;
-
-    // Calculate the percentage
-    const totalTasks = studyTasks.length;
-
-    const percentage = totalTasks === 0
-        ? 0
-        : Math.round(completedTasks / totalTasks * 100);
-
-    // Update the text
-    document.getElementById("progress-text").textContent =
-        percentage + "%";
-
-    // Update the progress bar
-    document.getElementById("progress-fill").style.width =
-        percentage + "%";
-}
 
 // Convert a date string into a local JavaScript Date object
 function parseLocalDate(dateString) {
@@ -646,28 +865,6 @@ async function loadStudyPlans() {
 
         // Display all saved study plans
         displayStudyPlans();
-
-        // Select the most recently created study plan
-        if (studyPlans.length > 0) {
-
-            const currentPlan = studyPlans[studyPlans.length - 1];
-
-            currentPlanId = currentPlan.id;
-            studyTasks = currentPlan.tasks;
-
-            planDescription.textContent =
-                currentPlan.examName +
-                " | " +
-                currentPlan.studyHours +
-                " hours per day";
-
-            displayStudyPlan();
-
-        } else {
-            currentPlanId = null;
-            studyTasks = [];
-            resultSection.hidden = true;
-        }
 
     } catch (error) {
         console.error("Error loading study plans:", error);

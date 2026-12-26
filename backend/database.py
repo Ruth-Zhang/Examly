@@ -93,6 +93,42 @@ def save_study_plan(exam_name, exam_date, study_hours, tasks):
         # Always close the connection
         connection.close()
 
+
+def add_study_task(plan_id, title, date, hours):
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    cursor.execute("""
+        INSERT INTO study_tasks (plan_id, title, date, completed, hours)
+        VALUES (?, ?, ?, ?, ?)
+    """, (plan_id, title, date, 0, hours))
+
+    connection.commit()
+
+    task_id = cursor.lastrowid
+
+    connection.close()
+
+    return task_id
+
+
+def delete_study_task(task_id):
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    cursor.execute("""
+        DELETE FROM study_tasks
+        WHERE id = ?
+    """, (task_id,))
+
+    connection.commit()
+
+    deleted = cursor.rowcount > 0
+
+    connection.close()
+
+    return deleted
+
 def get_all_study_plans():
     # Open a database connection
     connection = get_connection()
@@ -147,6 +183,72 @@ def update_task_completion(task_id, completed):
 
     finally:
         connection.close()
+
+
+def update_task_title(task_id, new_title):
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    cursor.execute("""
+        UPDATE study_tasks
+        SET title = ?
+        WHERE id = ?
+    """, (new_title, task_id))
+
+    connection.commit()
+
+    updated = cursor.rowcount > 0
+
+    connection.close()
+
+    return updated
+
+
+def update_study_task_schedule(task_id, date, hours):
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    try:
+        cursor.execute("""
+            UPDATE study_tasks
+            SET date = ?, hours = ?
+            WHERE id = ?
+        """, (date, hours, task_id))
+
+        connection.commit()
+
+        return cursor.rowcount > 0
+
+    except Exception:
+        connection.rollback()
+        raise
+
+    finally:
+        connection.close()
+
+
+def rename_study_plan(plan_id, exam_name):
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    try:
+        cursor.execute("""
+            UPDATE study_plans
+            SET exam_name = ?
+            WHERE id = ?
+        """, (exam_name, plan_id))
+
+        connection.commit()
+
+        return cursor.rowcount > 0
+
+    except Exception:
+        connection.rollback()
+        raise
+
+    finally:
+        connection.close()
+
 
 def delete_study_plan(plan_id):
     connection = get_connection()

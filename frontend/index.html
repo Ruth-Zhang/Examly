@@ -39,118 +39,143 @@
     <!-- Main Content Pages -->
     <main class="main-content">
 
-        <!-- PAGE 1: AI ASSISTANT (for study plan generation) -->
+        <!-- PAGE 1: AI CHATBOT -->
+        <section class="chatbot-page">
 
-        <!-- Welcome message -->
-        <section class="welcome-section">
+            <!-- Chatbot welcome message -->
+            <section class="chatbot-welcome" id="chatbot-welcome">
+                <h2>Hi! I'm Examly.</h2>
 
-            <h2>Your personal study planner.</h2>
+                <p>
+                    Your personal AI study companion.
+                    Tell me what you're studying, and let's make a plan together.
+                </p>
+            </section>
 
-            <p>Plan smarter, study better, and feel prepared for every exam.</p>
+            <!-- Conversation area -->
+            <section class="chat-container" id="chat-container">
+                <!-- Messages will be added here using JavaScript -->
+                <div class="chat-messages" id="chat-messages">
+                    <!-- Initial AI welcome message -->
+                    <div class="chat-message assistant-message">
+                        <div class="message-content">
+                            Hello! What exam are you preparing for?
+                            You can tell me about your courses, study materials,
+                            or anything you'd like help reviewing.
+                        </div>
+                    </div>
+                </div>
+            </section>
 
-        </section>
+            <!-- Message input area -->
+            <section class="chat-input-section">
+                <div class="chat-input-container">
+                    <!-- Future document upload button -->
+                    <button
+                        type="button"
+                        class="attachment-button"
+                        id="attachment-button"
+                        title="Upload study materials"
+                    >
+                        +
+                    </button>
 
-        <!-- Form for creating a new study plan -->
-        <section class="planner-card">
+                    <!-- User message input -->
+                    <textarea
+                        id="chat-input"
+                        placeholder="Message Examly..."
+                        rows="1"
+                    ></textarea>
 
-            <h2>Create a study plan</h2>
-
-            <!-- Exam name input -->
-            <div class="form-group">
-                <label for="exam-name">
-                    What exam are you preparing for?
-                </label>
-
-                <input
-                    type="text"
-                    id="exam-name"
-                    placeholder="e.g. MAT137 Final Exam"
-                >
-            </div>
-
-            <!-- Exam date input -->
-            <div class="form-group">
-                <label for="exam-date">
-                    When is your exam?
-                </label>
-
-                <input
-                    type="date"
-                    id="exam-date"
-                >
-            </div>
-
-            <!-- Daily study hours input -->
-            <div class="form-group">
-
-                <label for="study-hours">
-                    How many hours can you study per day?
-                </label>
-
-                <input
-                    type="number"
-                    id="study-hours"
-                    min="1"
-                    max="24"
-                    placeholder="e.g. 3"
-                >
-            </div>
-
-            <!-- Topics or syllabus input -->
-            <div class="form-group">
-                <label for="study-topics">
-                    What topics do you need to study?
-                </label>
-
-                <textarea
-                    id="study-topics"
-                    placeholder="Enter your chapters, topics, or syllabus..."
-                ></textarea>
-            </div>
-
-            <!-- Button that generates a new study plan -->
-            <button class="generate-button" id="generate-button">
-                Generate my study plan
-            </button>
-
-        </section>
-
-        <!-- Display the currently selected study plan -->
-        <section class="result-section" id="result-section" hidden>
-            <h2>Your Study Plan</h2>
-
-            <!-- Description of the selected exam -->
-            <p id="plan-description"></p>
-
-            <!-- Overall study completion progress -->
-            <div class="progress-container">
-
-                <div class="progress-information">
-                    <span>Study progress</span>
-                    <span id="progress-text">0%</span>
+                    <!-- Send message button -->
+                    <button
+                        type="button"
+                        class="send-button"
+                        id="send-button"
+                    >
+                        Send
+                    </button>
                 </div>
 
-                <!-- Visual progress bar -->
-                <div class="progress-bar">
-                    <div id="progress-fill"></div>
-                </div>
-            </div>
-
-            <!-- Study tasks will be generated here using JavaScript -->
-            <div id="study-plan"></div>
-
+                <p class="chat-disclaimer">
+                    Examly can make mistakes. Always review your study plans.
+                </p>
+            </section>
         </section>
 
-        <!-- PAGE 2: Study Plans List -->
+        
+        <!-- PAGE 2: STUDY PLANS MANAGEMENT -->
 
         <section class="study-plans-section" id="study-plans-section" hidden>
-            <h2>My Study Plans</h2>
 
-            <p>View and manage all your saved study plans.</p>
+            <!-- Page heading -->
+            <div class="study-plans-header">
 
-            <!-- All saved study plans will appear here -->
+                <h2>My Study Plans</h2>
+
+                <p>View and manage all your saved study plans.</p>
+
+            </div>
+
+            <!-- Container for all saved study plans -->
             <div id="study-plans-list"></div>
+
+            <!-- Details of the selected study plan -->
+            <section id="study-plan-details" hidden>
+
+                <!-- Selected plan information -->
+                <div id="selected-plan-header"></div>
+
+                <!-- Study progress -->
+                <div id="selected-plan-progress"></div>
+
+                <!-- Daily study tasks -->
+                <div id="selected-plan-tasks"></div>
+
+                <!-- Add a new task -->
+                <div id="add-task-section">
+
+                    <h3>Add a New Task</h3>
+
+                    <div>
+                        <label for="new-task-title">Task title:</label>
+                        <input
+                            type="text"
+                            id="new-task-title"
+                            placeholder="e.g. Review Chapter 5"
+                        >
+                    </div>
+
+                    <div>
+                        <label for="new-task-date">Study date:</label>
+                        <input
+                            type="date"
+                            id="new-task-date"
+                        >
+                    </div>
+
+                    <div>
+                        <label for="new-task-hours">Study hours:</label>
+                        <input
+                            type="number"
+                            id="new-task-hours"
+                            min="1"
+                            max="24"
+                            value="1"
+                        >
+                    </div>
+
+                    <button type="button" id="add-task-button">
+                        Add Task
+                    </button>
+
+                </div>
+
+
+            </section>
+
         </section>
+
 
         <!-- PAGE 3: CALENDAR -->
 
