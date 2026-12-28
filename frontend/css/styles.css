@@ -4,6 +4,10 @@
     box-sizing: border-box;
 }
 
+[hidden] {
+    display: none !important;
+}
+
 body {
     margin: 0;
     font-family: Arial, sans-serif;
@@ -16,7 +20,7 @@ body {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: 20px 8%;
+    padding: 14px 28px;
     background-color: white;
     border-bottom: 1px solid #e2eae8;
 }
@@ -47,23 +51,290 @@ body {
 
 /* Main content */
 .main-content {
-    max-width: 850px;
-    margin: 60px auto;
-    padding: 0 24px;
+    width: 100%;
+    margin: 0;
 }
 
-.welcome-section {
+.chatbot-page {
+    position: relative;
+    display: grid;
+    grid-template-columns: 260px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    height: calc(100vh - 72px);
+    height: calc(100dvh - 72px);
+    min-height: 540px;
+    overflow: hidden;
+    background: #fff;
+}
+
+.conversation-sidebar {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    min-width: 0;
+    overflow-y: auto;
+    padding: 22px 16px;
+    border-right: 1px solid #e2eae8;
+    background: #f3f7f6;
+}
+
+.conversation-sidebar h3 {
+    margin: 0 0 16px;
+    color: #526765;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+#new-conversation-button {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #d7e2df;
+    border-radius: 10px;
+    background: #fff;
+    color: #28776c;
+    font: inherit;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+#new-conversation-button:hover {
+    border-color: #a9cbc2;
+    background: #eaf4f1;
+}
+
+#conversation-list {
+    display: grid;
+    gap: 3px;
+    margin-top: 16px;
+}
+
+.conversation-item {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    padding: 3px;
+    border-radius: 8px;
+}
+
+.conversation-item:focus-within,
+.conversation-item:hover {
+    background: #e6eeeb;
+}
+
+.conversation-title,
+.delete-conversation-button {
+    border: 0;
+    background: transparent;
+    color: #526765;
+    cursor: pointer;
+}
+
+.conversation-title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    padding: 9px 8px;
+    border-radius: 6px;
+    font: inherit;
+    font-size: 13px;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.delete-conversation-button {
+    padding: 5px 8px;
+    border-radius: 6px;
+    font-size: 17px;
+}
+
+.delete-conversation-button:hover {
+    background: #fbe9e7;
+    color: #a33c32;
+}
+
+.chatbot-welcome {
+    position: absolute;
+    z-index: 1;
+    top: 39%;
+    left: calc(260px + (100% - 260px) / 2);
+    width: min(600px, calc(100% - 320px));
+    padding: 0;
+    transform: translate(-50%, -50%);
     text-align: center;
-    margin-bottom: 35px;
+    pointer-events: none;
 }
 
-.welcome-section h2 {
-    font-size: 32px;
-    margin-bottom: 10px;
+.chatbot-welcome h2 {
+    margin: 0 0 10px;
+    color: #263b3a;
+    font-size: clamp(25px, 3vw, 34px);
+    font-weight: 600;
+    letter-spacing: -0.03em;
 }
 
-.welcome-section p {
+.chatbot-welcome p {
+    max-width: 480px;
+    margin: 0 auto;
     color: #71817e;
+    font-size: 16px;
+    line-height: 1.55;
+}
+
+.chat-container {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    background: white;
+}
+
+.chatbot-welcome:not([hidden]) + .chat-container #chat-messages > .chat-message:first-child {
+    display: none;
+}
+
+.chat-messages {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    height: 100%;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 28px max(28px, calc((100% - 760px) / 2));
+    scroll-behavior: smooth;
+}
+
+.chat-message {
+    display: flex;
+    width: 100%;
+}
+
+.assistant-message {
+    justify-content: flex-start;
+}
+
+.user-message {
+    justify-content: flex-end;
+}
+
+.message-content {
+    max-width: min(84%, 720px);
+    padding: 12px 16px;
+    border-radius: 18px;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.assistant-message .message-content {
+    padding-left: 0;
+    border: 0;
+    background: transparent;
+}
+
+.user-message .message-content {
+    border-bottom-right-radius: 6px;
+    background: #eaf4f1;
+    color: #263b3a;
+}
+
+.chat-input-section {
+    grid-column: 2;
+    grid-row: 2;
+    padding: 14px 24px 9px;
+    border-top: 1px solid #edf1ef;
+    background: rgba(255, 255, 255, 0.97);
+}
+
+.chat-input-container {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: min(820px, 100%);
+    margin: 0 auto;
+    padding: 8px 9px 8px 14px;
+    border: 1px solid #d7e2df;
+    border-radius: 24px;
+    background: #fff;
+    box-shadow: 0 3px 14px rgba(38, 59, 58, 0.07);
+}
+
+#chat-input {
+    flex: 1;
+    min-width: 0;
+    min-height: 42px;
+    max-height: 160px;
+    resize: none;
+    padding: 11px 2px;
+    border: 0;
+    border-radius: 0;
+    color: #263b3a;
+    font: inherit;
+}
+
+#chat-input:focus {
+    border-color: #39877d;
+    outline: none;
+}
+
+.attachment-button,
+.send-button {
+    display: inline-grid;
+    flex: 0 0 auto;
+    place-items: center;
+    min-height: 40px;
+    border: 0;
+    border-radius: 50%;
+    cursor: pointer;
+    font: inherit;
+}
+
+.attachment-button {
+    width: 38px;
+    min-height: 38px;
+    background: transparent;
+    color: #526765;
+    font-size: 24px;
+}
+
+.attachment-button:hover {
+    background: #f3f7f6;
+}
+
+.send-button {
+    width: 40px;
+    min-height: 40px;
+    padding: 0;
+    background: #39877d;
+    color: white;
+    font-size: 0;
+}
+
+.send-button::before {
+    content: "↑";
+    font-size: 22px;
+    line-height: 1;
+}
+
+.send-button:hover {
+    background: #2e7168;
+}
+
+.attachment-button:focus-visible,
+.send-button:focus-visible,
+#new-conversation-button:focus-visible,
+.conversation-title:focus-visible,
+.delete-conversation-button:focus-visible {
+    outline: 2px solid #39877d;
+    outline-offset: 2px;
+}
+
+.chat-disclaimer {
+    margin: 8px auto 0;
+    color: #899895;
+    font-size: 12px;
+    text-align: center;
 }
 
 /* Study planner card */
@@ -274,8 +545,207 @@ body {
     justify-self: start;
 }
 
+.study-plans-section {
+    width: min(1200px, calc(100% - 64px));
+    margin: 40px auto 64px;
+    min-height: 65vh;
+}
+
+.study-plans-header {
+    margin-bottom: 24px;
+}
+
+.study-plans-header h2 {
+    margin: 0 0 8px;
+    font-size: 30px;
+}
+
+.study-plans-header p {
+    margin: 0;
+    color: #71817e;
+}
+
+#study-plans-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 16px;
+}
+
+.study-plan-card {
+    min-width: 0;
+    padding: 22px;
+    border: 1px solid #e2eae8;
+    border-radius: 16px;
+    background: white;
+    box-shadow: 0 4px 16px rgba(38, 59, 58, 0.04);
+    cursor: pointer;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease;
+}
+
+.study-plan-card:hover {
+    transform: translateY(-2px);
+    border-color: #b8d8d0;
+    box-shadow: 0 8px 22px rgba(38, 59, 58, 0.08);
+}
+
+.study-plan-card h3 {
+    margin: 0 0 12px;
+    color: #28776c;
+    font-size: 20px;
+}
+
+.study-plan-card p {
+    margin: 8px 0;
+    color: #71817e;
+    line-height: 1.45;
+}
+
+.delete-plan-button {
+    margin-top: 10px;
+    padding: 8px 12px;
+    border: 1px solid #ecd1ce;
+    border-radius: 8px;
+    background: white;
+    color: #a33c32;
+    cursor: pointer;
+}
+
+.delete-plan-button:hover {
+    background: #fbe9e7;
+}
+
+#study-plans-list > p {
+    grid-column: 1 / -1;
+    margin: 0;
+    padding: 24px;
+    border: 1px dashed #cbd9d5;
+    border-radius: 14px;
+    background: #f8faf9;
+    color: #71817e;
+    text-align: center;
+}
+
+#study-plan-details {
+    margin-top: 24px;
+    padding: 24px;
+    border: 1px solid #e2eae8;
+    border-radius: 16px;
+    background: #f8faf9;
+}
+
+#selected-plan-header {
+    padding-bottom: 16px;
+    border-bottom: 1px solid #e2eae8;
+}
+
+#selected-plan-header h2 {
+    margin: 0 0 10px;
+    color: #28776c;
+    font-size: 24px;
+}
+
+#selected-plan-header p {
+    margin: 6px 0;
+    color: #71817e;
+}
+
+#selected-plan-header .plan-action-button {
+    margin-top: 8px;
+}
+
+#selected-plan-progress {
+    margin: 16px 0;
+    color: #526765;
+    font-weight: bold;
+}
+
+#selected-plan-tasks {
+    display: grid;
+    gap: 10px;
+}
+
+.study-task-item h3 {
+    color: #39877d;
+    font-size: 16px;
+}
+
+.study-task-item label {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    margin-right: 12px;
+    color: #526765;
+}
+
+.study-task-item input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    accent-color: #39877d;
+}
+
+.study-task-item > button {
+    margin: 8px 6px 0 0;
+}
+
+#add-task-section {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: end;
+    gap: 14px;
+    margin-top: 20px;
+    padding: 20px;
+    border: 1px solid #dcece7;
+    border-radius: 14px;
+    background: white;
+}
+
+#add-task-section h3 {
+    grid-column: 1 / -1;
+    margin: 0;
+    color: #28776c;
+    font-size: 18px;
+}
+
+#add-task-section > div {
+    display: grid;
+    gap: 7px;
+}
+
+#add-task-section label {
+    color: #526765;
+    font-size: 13px;
+    font-weight: bold;
+}
+
+#add-task-section input {
+    width: 100%;
+    min-width: 0;
+    padding: 10px;
+    border: 1px solid #d7e2df;
+    border-radius: 8px;
+    font: inherit;
+}
+
+#add-task-button {
+    min-height: 42px;
+    padding: 10px 16px;
+    border: 0;
+    border-radius: 9px;
+    background: #39877d;
+    color: white;
+    font: inherit;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+#add-task-button:hover {
+    background: #2e7168;
+}
+
 /* Calendar */
 .calendar-section {
+    width: min(1200px, calc(100% - 64px));
+    margin: 40px auto 64px;
     padding: 32px;
     background: white;
     border-radius: 16px;
@@ -408,6 +878,35 @@ body {
     line-height: 1.5;
 }
 
+@media (max-width: 760px) {
+    .main-content {
+        width: 100%;
+        margin: 0;
+    }
+
+    .chatbot-page {
+        grid-template-columns: 220px minmax(0, 1fr);
+        height: calc(100vh - 72px);
+        height: calc(100dvh - 72px);
+        min-height: 460px;
+    }
+
+    .chatbot-welcome {
+        left: calc(220px + (100% - 220px) / 2);
+        width: min(520px, calc(100% - 270px));
+    }
+
+    .study-plans-section,
+    .calendar-section {
+        width: calc(100% - 36px);
+        margin: 28px auto 48px;
+    }
+
+    #add-task-section {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
 @media (max-width: 600px) {
     .header {
         flex-direction: column;
@@ -424,6 +923,124 @@ body {
 
     .nav-button {
         padding: 8px 10px;
+    }
+
+    .main-content {
+        width: 100%;
+        margin: 0;
+        padding: 0;
+    }
+
+    .chatbot-page {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr) auto;
+        height: calc(100vh - 126px);
+        height: calc(100dvh - 126px);
+        min-height: 420px;
+    }
+
+    .conversation-sidebar {
+        grid-column: 1;
+        grid-row: 1;
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        align-items: center;
+        gap: 8px 12px;
+        padding: 8px 12px;
+        border-right: 0;
+        border-bottom: 1px solid #e2eae8;
+    }
+
+    .conversation-sidebar h3 {
+        margin: 0;
+        font-size: 12px;
+    }
+
+    #new-conversation-button {
+        width: auto;
+        padding: 8px 10px;
+        font-size: 12px;
+    }
+
+    #conversation-list {
+        grid-column: 1 / -1;
+        display: flex;
+        gap: 4px;
+        min-width: 0;
+        margin-top: 0;
+        overflow-x: auto;
+    }
+
+    .conversation-item {
+        flex: 0 0 180px;
+        max-width: 48vw;
+    }
+
+    .conversation-title {
+        font-size: 12px;
+    }
+
+    .chatbot-welcome {
+        top: 45%;
+        left: 50%;
+        width: calc(100% - 36px);
+    }
+
+    .chat-container {
+        grid-column: 1;
+        grid-row: 2;
+        min-height: 0;
+    }
+
+    .chat-messages {
+        min-height: 0;
+        padding: 18px 16px;
+    }
+
+    .message-content {
+        max-width: 90%;
+    }
+
+    .chat-input-section {
+        grid-column: 1;
+        grid-row: 3;
+        padding: 10px 12px 7px;
+    }
+
+    .send-button {
+        width: 38px;
+        min-height: 38px;
+    }
+
+    .attachment-button {
+        width: 34px;
+        min-height: 34px;
+    }
+
+    #chat-input {
+        min-height: 38px;
+        font-size: 14px;
+    }
+
+    .chat-disclaimer {
+        font-size: 10px;
+    }
+
+    .study-plans-header h2 {
+        font-size: 26px;
+    }
+
+    #study-plans-list {
+        grid-template-columns: 1fr;
+    }
+
+    #study-plan-details {
+        padding: 16px;
+    }
+
+    #add-task-section {
+        grid-template-columns: 1fr;
+        padding: 16px;
     }
 
     .calendar-section {

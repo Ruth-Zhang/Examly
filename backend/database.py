@@ -1,4 +1,3 @@
-
 import sqlite3
 from pathlib import Path
 
@@ -46,8 +45,32 @@ def create_tables():
         )
     """)
 
+    # Create the conversations table
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS conversations (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT NOT NULL,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+    
+    # Create the chat_messages table
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS chat_messages (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            conversation_id INTEGER NOT NULL,
+            role TEXT NOT NULL,
+            content TEXT NOT NULL,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (conversation_id) REFERENCES conversations(id)
+                ON DELETE CASCADE
+        )
+    """)
+
     connection.commit()
     connection.close()
+
 
 def save_study_plan(exam_name, exam_date, study_hours, tasks):
     # Open a database connection
@@ -270,6 +293,76 @@ def delete_study_plan(plan_id):
 
     finally:
         connection.close()
+
+def create_conversation(title="New conversation"):
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    cursor.execute("""
+        INSERT INTO conversations (title)
+        VALUES (?)
+    """, (title,))
+
+    conversation_id = cursor.lastrowid
+
+    connection.commit()
+    connection.close()
+
+    return conversation_id
+
+
+def save_chat_message(conversation_id, role, content):
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    cursor.execute("""
+        INSERT INTO chat_messages (conversation_id, role, content)
+        VALUES (?, ?, ?)
+    """, (conversation_id, role, content))
+
+    cursor.execute("""
+        UPDATE conversations
+        SET updated_at = CURRENT_TIMESTAMP
+        WHERE id = ?
+    """, (conversation_id,))
+
+    connection.commit()
+    connection.close()
+
+
+def get_conversation_messages(conversation_id):
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    cursor.execute("""
+        SELECT role, content, created_at
+        FROM chat_messages
+        WHERE conversation_id = ?
+        ORDER BY id ASC
+    """, (conversation_id,))
+
+    messages = [dict(row) for row in cursor.fetchall()]
+
+    connection.close()
+
+    return messages
+
+
+def get_all_conversations():
+    connection = get_connection()
+    cursor = connection.cursor()
+
+    cursor.execute("""
+        SELECT id, title, created_at, updated_at
+        FROM conversations
+        ORDER BY updated_at DESC
+    """)
+
+    conversations = [dict(row) for row in cursor.fetchall()]
+
+    connection.close()
+
+    return conversations
 
 if __name__ == "__main__":
     create_tables()

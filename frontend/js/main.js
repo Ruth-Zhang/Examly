@@ -4,6 +4,14 @@ const chatMessages = document.getElementById("chat-messages");
 const chatInput = document.getElementById("chat-input");
 const sendButton = document.getElementById("send-button");
 const attachmentButton = document.getElementById("attachment-button");
+const chatbotWelcome = document.getElementById("chatbot-welcome");
+const conversationList = document.getElementById("conversation-list");
+
+const newConversationButton = document.getElementById(
+    "new-conversation-button"
+);
+
+let currentConversationId = null;
 
 // Find the Study Plans page elements
 const studyPlansList = document.getElementById("study-plans-list");
@@ -58,6 +66,7 @@ let selectedCalendarDate = new Date(
     today.getMonth(),
     today.getDate()
 );
+
 
 // Switch between the three main pages
 function showPage(page) {
@@ -118,6 +127,27 @@ nextMonthButton.addEventListener("click", function() {
 
 // Add Task button event listener
 addTaskButton.addEventListener("click", addNewTask);
+
+// Send a message when the Send button is clicked
+sendButton.addEventListener("click", sendMessage);
+
+// Send a message when Enter is pressed
+chatInput.addEventListener("keydown", function(event) {
+
+    if (event.key === "Enter" && !event.shiftKey) {
+
+        event.preventDefault();
+
+        sendMessage();
+    }
+});
+
+newConversationButton.addEventListener(
+    "click",
+    startNewConversation
+);
+
+loadConversations();
 
 function isSameDate(firstDate, secondDate) {
     return firstDate.getFullYear() === secondDate.getFullYear() &&
@@ -874,3 +904,295 @@ async function loadStudyPlans() {
 
 // Load study plans from the backend when the page opens
 loadStudyPlans();
+
+async function sendMessage() {
+
+    const message = chatInput.value.trim();
+
+    if (message === "") return;
+
+    chatInput.value = "";
+
+    chatbotWelcome.hidden = true;
+
+    // Create a conversation if one hasn't been selected
+    if (currentConversationId === null) {
+
+        try {
+            const createResponse = await fetch("/api/conversations", {
+                method: "POST"
+            });
+
+            if (!createResponse.ok) {
+                throw new Error("Could not create conversation.");
+            }
+
+            const newConversation = await createResponse.json();
+
+            currentConversationId = newConversation.id;
+
+        } catch (error) {
+            console.error(error);
+            addChatMessage(
+                "Sorry, I couldn't start a new conversation.",
+                "assistant"
+            );
+            return;
+        }
+    }
+
+    // Display the user's message
+    addChatMessage(message, "user");
+
+    try {
+
+        const response = await fetch("/api/chat", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                conversation_id: currentConversationId,
+                message: message
+            })
+        });
+
+        if (!response.ok) {
+            throw new Error("Could not get an AI response.");
+        }
+
+        const data = await response.json();
+
+        // Display Examly's response
+        addChatMessage(data.reply, "assistant");
+
+        // Refresh the conversation sidebar
+        await loadConversations();
+
+    } catch (error) {
+
+        console.error("Chatbot error:", error);
+
+        addChatMessage(
+            "Sorry, something went wrong. Please try again.",
+            "assistant"
+        );
+    }
+}
+
+async function startNewConversation() {
+
+    try {
+
+        const response = await fetch("/api/conversations", {
+            method: "POST"
+        });
+
+        if (!response.ok) {
+            throw new Error("Could not create conversation.");
+        }
+
+        const data = await response.json();
+
+        currentConversationId = data.id;
+
+        // Clear the previous chat
+        chatMessages.innerHTML = "";
+
+        // Restore the welcome screen
+        chatbotWelcome.hidden = false;
+
+        // Show the initial greeting
+        addChatMessage(
+            "Hello! What exam are you preparing for? You can tell me about your courses, study materials, or anything you'd like help reviewing.",
+            "assistant"
+        );
+
+        // Clear the input
+        chatInput.value = "";
+
+        await loadConversations();
+
+    } catch (error) {
+
+        console.error("New conversation error:", error);
+
+        alert("Could not create a new conversation.");
+
+    }
+}
+
+async function loadConversations() {
+
+    try {
+
+        const response = await fetch("/api/conversations");
+
+        if (!response.ok) {
+            throw new Error("Could not load conversations.");
+        }
+
+        const data = await response.json();
+
+        conversationList.innerHTML = "";
+
+        data.conversations.forEach(conversation => {
+
+            const conversationDiv = document.createElement("div");
+            conversationDiv.classList.add("conversation-item");
+
+            // Button to open the conversation
+            const openButton = document.createElement("button");
+
+            openButton.textContent = conversation.title;
+            openButton.classList.add("conversation-title");
+
+            openButton.addEventListener("click", () => {
+                openConversation(conversation.id);
+            });
+
+            // Button to delete the conversation
+            const deleteButton = document.createElement("button");
+
+            deleteButton.textContent = "×";
+            deleteButton.classList.add("delete-conversation-button");
+            deleteButton.title = "Delete conversation";
+
+            deleteButton.addEventListener("click", (event) => {
+                event.stopPropagation();
+                deleteConversation(conversation.id);
+            });
+
+            conversationDiv.appendChild(openButton);
+            conversationDiv.appendChild(deleteButton);
+
+            conversationList.appendChild(conversationDiv);
+
+        });
+
+    } catch (error) {
+
+        console.error("Loading conversations error:", error);
+
+    }
+}
+
+async function openConversation(conversationId) {
+
+    try {
+
+        const response = await fetch(
+            `/api/conversations/${conversationId}`
+        );
+
+        if (!response.ok) {
+            throw new Error("Could not open conversation.");
+        }
+
+        const data = await response.json();
+
+        currentConversationId = data.id;
+
+        // Clear the current messages
+        chatMessages.innerHTML = "";
+
+        // Hide the welcome section
+        chatbotWelcome.hidden = true;
+
+        // Display all previously saved messages
+        data.messages.forEach(message => {
+
+            addChatMessage(
+                message.content,
+                message.role
+            );
+
+        });
+
+    } catch (error) {
+
+        console.error("Opening conversation error:", error);
+
+        alert("Could not open this conversation.");
+
+    }
+}
+
+async function deleteConversation(conversationId) {
+
+    const confirmed = confirm(
+        "Are you sure you want to delete this conversation?"
+    );
+
+    if (!confirmed) return;
+
+    try {
+
+        const response = await fetch(
+            `/api/conversations/${conversationId}`,
+            {
+                method: "DELETE"
+            }
+        );
+
+        if (!response.ok) {
+            throw new Error("Could not delete conversation.");
+        }
+
+        // If the currently open conversation was deleted
+        if (currentConversationId === conversationId) {
+
+            currentConversationId = null;
+
+            chatMessages.innerHTML = "";
+
+            chatbotWelcome.hidden = false;
+
+            addChatMessage(
+                "Hello! What exam are you preparing for? You can tell me about your courses, study materials, or anything you'd like help reviewing.",
+                "assistant"
+            );
+        }
+
+        await loadConversations();
+
+    } catch (error) {
+
+        console.error("Deleting conversation error:", error);
+
+        alert("Could not delete conversation.");
+
+    }
+}
+
+function addChatMessage(message, sender) {
+
+    // Create the main message container
+    const messageDiv = document.createElement("div");
+
+    // Assign the appropriate CSS class
+    messageDiv.classList.add("chat-message");
+
+    if (sender === "user") {
+        messageDiv.classList.add("user-message");
+    } else {
+        messageDiv.classList.add("assistant-message");
+    }
+
+    // Create the message content container
+    const contentDiv = document.createElement("div");
+
+    contentDiv.classList.add("message-content");
+
+    // Insert the message as text
+    contentDiv.textContent = message;
+
+    // Add the content to the message container
+    messageDiv.appendChild(contentDiv);
+
+    // Add the message to the conversation
+    chatMessages.appendChild(messageDiv);
+
+    // Scroll to the newest message
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+}
