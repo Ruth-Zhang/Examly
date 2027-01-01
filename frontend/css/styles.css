@@ -513,7 +513,7 @@ body {
     margin-top: 0;
 }
 
-.task-schedule-form {
+.task-edit-form {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
@@ -522,18 +522,23 @@ body {
     border-top: 1px solid #e2eae8;
 }
 
-.task-schedule-form[hidden] {
+.task-edit-form[hidden] {
     display: none;
 }
 
-.task-schedule-form label {
+.task-edit-form label {
     display: grid;
     gap: 6px;
     color: #526765;
     font-weight: bold;
 }
 
-.task-schedule-form input {
+.task-edit-form label:first-child {
+    grid-column: 1 / -1;
+}
+
+.task-edit-form input {
+    width: 100%;
     min-width: 0;
     padding: 9px;
     border: 1px solid #d7e2df;
@@ -541,7 +546,7 @@ body {
     font: inherit;
 }
 
-.task-schedule-form button {
+.task-edit-form button {
     justify-self: start;
 }
 
@@ -692,7 +697,7 @@ body {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     align-items: end;
     gap: 14px;
-    margin-top: 20px;
+    margin: 20px 0 16px;
     padding: 20px;
     border: 1px solid #dcece7;
     border-radius: 14px;
@@ -1084,7 +1089,7 @@ body {
         font-size: 14px;
     }
 
-    .task-schedule-form {
+    .task-edit-form {
         grid-template-columns: 1fr;
     }
 

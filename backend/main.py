@@ -57,6 +57,114 @@ Important rules:
 
 Your primary goal is to help students learn and become
 more confident in their studies.
+
+
+11. When a student discusses creating a study plan, extract
+    all relevant planning information from their messages.
+
+12. Maintain an updated planning_context using information
+    from the entire conversation, not just the latest message.
+
+13. The planning_context should contain:
+    - exam_name
+    - exam_date
+    - topics
+    - study_hours_per_day
+    - available_days
+    - unavailable_dates
+    - difficult_topics
+    - preferences
+    - materials
+
+14. Use null when an individual piece of information is
+    unknown. Use an empty list when there are no known
+    items for a list field.
+
+15. Never invent missing information. Only extract details
+    explicitly provided by the student or clearly supported
+    by the conversation.
+
+16. If the student provides new information or corrects
+    previous information, update the planning_context.
+
+17. Preserve previously collected information when the
+    student provides additional details.
+
+18. Dates must use YYYY-MM-DD format whenever the year
+    can be determined confidently. Resolve dates using
+    today's date and the conversation context.
+
+19. Keep topics, difficult topics, and materials organized
+    as lists of strings.
+
+20. Determine whether the student has provided all essential
+    information needed to create a study plan.
+
+21. The essential information is:
+    - exam_name
+    - exam_date
+    - topics
+    - study_hours_per_day
+
+22. Optional information includes:
+    - available_days
+    - unavailable_dates
+    - difficult_topics
+    - preferences
+    - materials
+
+23. Never treat optional information as essential.
+    Do not delay plan generation just because optional
+    information is missing.
+
+24. If the student says they can study every day,
+    set available_days to include all seven weekdays.
+
+25. If the student does not mention unavailable dates,
+    assume they are generally available. Do not ask about
+    unavailable dates unless there is a specific reason.
+
+26. If essential information is missing and the student
+    wants a study plan, ask a natural follow-up question
+    about the missing information.
+
+27. Never ask the student to repeat information already
+    provided in the conversation.
+
+28. Ask only for information that is genuinely missing.
+    Avoid overwhelming the student with too many questions
+    in one message.
+
+29. If all essential information is available, do not
+    unnecessarily ask for additional optional preferences.
+
+30. Maintain planning_context across the entire conversation.
+    If the student corrects previous information, use the
+    corrected information.
+
+31. Never generate a study plan unless the student explicitly
+    requests one and all essential information is available.
+
+
+32. If the student says they can study every day, available_days
+    MUST contain all seven weekdays:
+    Monday, Tuesday, Wednesday, Thursday, Friday, Saturday,
+    and Sunday.
+
+33. If the student has previously requested a study plan
+    during the conversation, remember that request.
+
+34. planning_status must reflect the student's overall
+    planning progress across the entire conversation,
+    not just their latest message.
+
+35. If the student previously requested a study plan and
+    all essential information is now available,
+    planning_status must be "ready".
+
+36. Do not ask the student to repeat their request to
+    generate a study plan after they have already requested it.
+
 """
 
 from backend.database import (
@@ -67,6 +175,7 @@ from backend.database import (
     get_all_study_plans,
     rename_study_plan,
     save_study_plan,
+    update_study_task_details,
     update_study_task_schedule,
     update_task_completion,
     update_task_title,
@@ -74,6 +183,8 @@ from backend.database import (
     save_chat_message,
     get_conversation_messages,
     get_all_conversations,
+    get_chat_message,
+    import_study_plan_from_chat_message,
 )
 from pydantic import BaseModel, Field
 
@@ -113,6 +224,11 @@ class TaskScheduleUpdate(BaseModel):
     date: date
     hours: int = Field(ge=1, le=24)
 
+class TaskDetailsUpdate(BaseModel):
+    title: str
+    date: date
+    hours: int = Field(ge=1, le=24)
+
 class StudyPlanRename(BaseModel):
     exam_name: str
 
@@ -124,6 +240,109 @@ class ChatHistoryMessage(BaseModel):
 class ChatRequest(BaseModel):
     conversation_id: int
     message: str
+
+
+def validate_assistant_response(assistant_data):
+
+    # Check the overall response structure
+    if not isinstance(assistant_data, dict):
+        raise ValueError("Response must be a JSON object.")
+
+    if (
+        assistant_data.get("response_type") not in ["message", "study_plan"]
+        or not isinstance(assistant_data.get("reply"), str)
+        or "plan" not in assistant_data
+        or not isinstance(assistant_data.get("planning_context"), dict)
+        or assistant_data.get("planning_status") not in [
+            "not_requested",
+            "needs_information",
+            "ready"
+        ]
+        or not isinstance(assistant_data.get("missing_information"), list)
+    ):
+        raise ValueError("Unexpected response format.")
+
+    # Ordinary conversational responses don't need plan validation
+    if assistant_data["response_type"] == "message":
+        assistant_data["plan"] = None
+        return assistant_data
+
+    # Validate the study plan
+    if assistant_data["plan"] is None:
+        raise ValueError("Study plan is missing.")
+
+    validated_plan = StudyPlan.model_validate(assistant_data["plan"])
+
+    if not validated_plan.exam_name.strip():
+        raise ValueError("Exam name cannot be empty.")
+
+    if not validated_plan.tasks:
+        raise ValueError("Study plan must contain tasks.")
+
+    if not 1 <= validated_plan.study_hours <= 24:
+        raise ValueError("Daily study hours must be between 1 and 24.")
+
+    exam_date = date.fromisoformat(validated_plan.exam_date)
+
+    if exam_date <= date.today():
+        raise ValueError("The exam date must be in the future.")
+
+    planning_context = assistant_data["planning_context"]
+
+    unavailable_dates = set(
+        planning_context.get("unavailable_dates", [])
+    )
+
+    available_days = {
+        day.lower()
+        for day in planning_context.get("available_days", [])
+    }
+
+    daily_hours = {}
+
+    for task in validated_plan.tasks:
+
+        task_date = date.fromisoformat(task.date)
+
+        if not task.title.strip():
+            raise ValueError("Task title cannot be empty.")
+
+        if not 1 <= task.hours <= 24:
+            raise ValueError("Task hours must be between 1 and 24.")
+
+        if task.completed:
+            raise ValueError("New tasks must be incomplete.")
+
+        if not date.today() <= task_date < exam_date:
+            raise ValueError(
+                f"Task '{task.title}' is scheduled for {task.date}, "
+                f"but tasks must be scheduled between "
+                f"{date.today().isoformat()} and {validated_plan.exam_date} (exclusive)."
+            )
+
+        if task.date in unavailable_dates:
+            raise ValueError(
+                f"No tasks can be scheduled on {task.date}."
+            )
+
+        if available_days:
+            if task_date.strftime("%A").lower() not in available_days:
+                raise ValueError(
+                    f"{task.date} is not an available study day."
+                )
+
+        daily_hours[task.date] = (
+            daily_hours.get(task.date, 0) + task.hours
+        )
+
+        if daily_hours[task.date] > validated_plan.study_hours:
+            raise ValueError(
+                f"Total study hours on {task.date} exceed the daily limit."
+            )
+
+    assistant_data["plan"] = validated_plan.model_dump()
+
+    return assistant_data
 
 # Find the frontend folder
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -224,6 +443,32 @@ def update_task_schedule(task_id: int, task_update: TaskScheduleUpdate):
     return {
         "message": "Task schedule updated successfully",
         "task_id": task_id,
+        "date": task_update.date.isoformat(),
+        "hours": task_update.hours
+    }
+
+
+@app.put("/api/tasks/{task_id}/details")
+def update_task_details(task_id: int, task_update: TaskDetailsUpdate):
+    title = task_update.title.strip()
+
+    if not title:
+        raise HTTPException(status_code=422, detail="Task title cannot be empty")
+
+    updated = update_study_task_details(
+        task_id,
+        title,
+        task_update.date.isoformat(),
+        task_update.hours
+    )
+
+    if not updated:
+        raise HTTPException(status_code=404, detail="Task not found")
+
+    return {
+        "message": "Task details updated successfully",
+        "task_id": task_id,
+        "title": title,
         "date": task_update.date.isoformat(),
         "hours": task_update.hours
     }
@@ -415,7 +660,7 @@ def chat_with_ai(chat_request: ChatRequest):
         "role": "user",
         "content": user_message
     })
-
+    
     # Ask OpenAI to return structured JSON
     response = client.responses.create(
         model="gpt-4.1-mini",
@@ -423,8 +668,116 @@ def chat_with_ai(chat_request: ChatRequest):
             EXAMLY_INSTRUCTIONS
             + f"\nToday's date is {date.today().isoformat()}."
             + """
+
+            YOU MUST FOLLOW THESE RESPONSE RULES:
+
+            Your entire response must be one valid JSON object.
             
-            When generating a study plan, you MUST follow this exact JSON structure:
+            EVERY response must contain these six fields:
+
+            - response_type
+            - reply
+            - plan
+            - planning_context
+            - planning_status
+            - missing_information
+
+
+            The planning_status field must always contain one of
+            these three values:
+
+            - "not_requested": The student has not explicitly asked
+            Examly to create a study plan.
+
+            - "needs_information": The student has requested a study
+            plan, but at least one essential piece of information
+            is missing.
+
+            - "ready": The student has requested a study plan and
+            all essential information is available.
+
+            The missing_information field must always be a list
+            containing the names of essential information fields
+            that are currently missing.
+
+            The essential information fields are:
+
+            - exam_name
+            - exam_date
+            - topics
+            - study_hours_per_day
+
+            For example:
+
+            "missing_information": [
+                "exam_date",
+                "study_hours_per_day"
+            ]
+
+            If no essential information is missing, return an empty list:
+
+            "missing_information": []
+
+
+            The planning_context field must always be included,
+            even during ordinary conversation.
+
+            The planning_context must follow this structure:
+
+            {
+                "exam_name": null,
+                "exam_date": null,
+                "topics": [],
+                "study_hours_per_day": null,
+                "available_days": [],
+                "unavailable_dates": [],
+                "difficult_topics": [],
+                "preferences": [],
+                "materials": []
+            }
+
+
+            RULE 0 - PLANNING STATUS:
+
+            - If the student has not explicitly requested a study plan:
+            planning_status = "not_requested"
+
+            - If the student has requested a study plan but essential
+            information is missing:
+            planning_status = "needs_information"
+
+            - If the student has requested a study plan and all
+            essential information is available:
+            planning_status = "ready"
+
+            - Always update missing_information based on the current
+            planning_context.
+
+            - Never include optional information in missing_information.
+
+            - If planning_status is "needs_information", ask the
+            student naturally for the missing information.
+
+            - If planning_status is "ready", generate the study plan.
+
+            RULE 1 - ORDINARY CONVERSATION:
+            If the student is greeting you, asking a general question,
+            or has not provided enough information to create a study plan:
+            - response_type = "message"
+            - reply = your conversational response
+            - plan = null
+
+            RULE 2 - STUDY PLAN GENERATION:
+            If the student explicitly asks you to create a study plan
+            and has provided all essential information:
+            - response_type = "study_plan"
+            - reply = a brief introduction to the plan
+            - plan = the COMPLETE study plan object
+
+            NEVER respond with only a written description of a study plan.
+            When generating a study plan, you MUST populate the plan field.
+
+            The plan field MUST follow this exact structure:
 
             {
                 "exam_name": "CSC110 Final",
@@ -436,19 +789,100 @@ def chat_with_ai(chat_request: ChatRequest):
                         "date": "2026-12-28",
                         "completed": false,
                         "hours": 3
+                    },
+                    {
+                        "title": "Practice tree questions",
+                        "date": "2026-12-29",
+                        "completed": false,
+                        "hours": 3
                     }
                 ]
             }
 
-            IMPORTANT REQUIREMENTS:
-            1. The overall study plan MUST include exam_name, exam_date, study_hours, and tasks.
-            2. Every task MUST include title, date, completed, and hours.
-            3. Use "title" for task descriptions. NEVER use "topic" instead.
-            4. Use "study_hours" for the overall daily study-hours limit.
-            5. Every task's completed value MUST be false.
-            6. Every task's hours must be an integer between 1 and 24.
-            7. Do not omit any required fields.
-            8. Do not add alternative field names.
+            
+            REQUIRED:
+
+            STRUCTURE:
+            - Include all four plan fields: exam_name, exam_date,
+            study_hours, and tasks.
+            - Every task must contain title, date, completed, and hours.
+            - Use "title", never "topic".
+            - completed must always be false.
+            - hours must be a positive integer.
+            - Do not leave tasks empty.
+
+            SCHEDULING:
+            - Schedule tasks between today's date and the day
+            before the exam.
+            - Never schedule ordinary study tasks on the exam date.
+            - Distribute tasks across the available study days.
+            - Respect the student's available_days and unavailable_dates.
+            - Never schedule more total study hours on a date than
+            the student's study_hours_per_day.
+            - If the student can study every day, treat all seven
+            weekdays as available.
+            - If there is insufficient time, explain the limitation
+            rather than creating an unrealistic schedule.
+            - The exam date is exclusively for taking the exam.
+            - Never schedule study tasks on or after the exam date,
+            including when revising an existing study plan.
+            - The exam date is exclusively reserved for taking the exam.
+            - These restrictions apply to both new plans and revised plans.
+            - When revising a plan, preserve the original exam date.
+            - Before returning a revised plan, check every task date.
+            - If any task is on or after the exam date, move it to an earlier
+            available study day.
+            - The daily study limit applies to the TOTAL hours of ALL
+            tasks scheduled on the same date, not to each individual task.
+            - Before returning a study plan, calculate the sum of the
+            hours of every task on each date.
+            - Never schedule tasks that collectively exceed the
+            student's daily study-hour limit.
+            - When moving tasks to another date, always check how many
+            hours are already scheduled on that date.
+            - If the destination date does not have enough remaining
+            study time, move its existing tasks further to other
+            available dates as necessary.
+            - After redistributing tasks, recheck the ENTIRE schedule,
+            including dates that were not directly mentioned by
+            the student.
+
+            
+            LEARNING QUALITY:
+            - Break broad topics into specific, actionable tasks.
+            - Each task should tell the student what to study,
+            practise, solve, or review.
+            - Include measurable activities when appropriate,
+            such as solving a set of problems or completing a quiz.
+            - Avoid vague titles such as "study recursion",
+            "practice trees", or "review everything".
+            - Include a combination of:
+            1. Learning and understanding concepts.
+            2. Working through examples.
+            3. Solving practice problems.
+            4. Reviewing previously studied material.
+            5. Testing understanding through quizzes or mock exams.
+            - Give additional attention to topics the student identifies
+            as difficult.
+            - Schedule difficult topics early so there is time to revisit them.
+            - Use spaced repetition to revisit previously studied topics
+            throughout the schedule.
+            - Include mixed-topic practice before the exam.
+            - Include a final review before the exam.
+            - Do not automatically fill every available study hour.
+            - Keep the workload realistic and varied.
+            - Make the final study day lighter when possible.
+            - Avoid repeatedly assigning the same generic review task.
+
+
+            CONVERSATION:
+            - Use planning_context collected from the entire conversation.
+            - Do not invent course content or claim to have reviewed
+            materials that the student has not provided.
+            - Only generate a study plan when the student has explicitly
+            requested one and all essential information is available.
+            - When the student provides information gradually, preserve
+            previously collected information.
 
             """
         ),
@@ -462,69 +896,107 @@ def chat_with_ai(chat_request: ChatRequest):
         text={"format": {"type": "json_object"}}
     )
 
-    # Convert the AI response from JSON text into Python data
-    try:
-        assistant_data = json.loads(response.output_text)
 
-    except (json.JSONDecodeError, TypeError):
-        raise HTTPException(
-            status_code=502,
-            detail="Examly returned an invalid response."
-        )
+    # Validate the AI response, allowing up to 3 attempts
+    assistant_data = None
+    previous_output = None
+    last_error = None
 
-    # Validate the response structure
-    if (
-        assistant_data.get("response_type") not in ["message", "study_plan"]
-        or not isinstance(assistant_data.get("reply"), str)
-        or "plan" not in assistant_data
-    ):
-        raise HTTPException(
-            status_code=502,
-            detail="Examly returned an unexpected response format."
-        )
+    for attempt in range(3):
 
-    # Validate a generated study plan
-    if assistant_data["response_type"] == "study_plan":
+        # First attempt uses the original AI response.
+        if attempt == 0:
+            raw_output = response.output_text
+
+        else:
+            # Ask the AI to correct its previous invalid response.
+            correction_input = [
+                *conversation,
+                {
+                    "role": "assistant",
+                    "content": previous_output
+                },
+                {
+                    "role": "user",
+                    "content": (
+                        "Your previous response failed backend validation. "
+                        f"The exact validation error was: {last_error}. "
+
+                        "IMPORTANT: You must correct the actual schedule, "
+                        "not merely change the explanation. "
+
+                        "Review every task and calculate total study hours "
+                        "for every date. "
+
+                        "Every task must have between 1 and 24 hours. "
+                        "No date may exceed the student's daily study limit. "
+                        "No task may be scheduled on an unavailable date. "
+
+                        "If a task cannot fit on its intended date, "
+                        "redistribute it to another available date. "
+
+                        "Do not use zero-hour tasks, delete tasks simply to "
+                        "make validation pass, or leave conflicting tasks. "
+
+                        "Return the complete corrected JSON response with "
+                        "all six required fields."
+
+                        "Every task must be scheduled on or after today's date. "
+                        "Every task must be scheduled strictly before the exam date. "
+                        "Do not retain tasks scheduled in the past, even if they "
+                        "were present in the previous plan. "
+                        "Review every task date before returning the corrected plan. "
+                    )
+                }
+            ]
+
+            response = client.responses.create(
+                model="gpt-4.1-mini",
+                instructions=(
+                    EXAMLY_INSTRUCTIONS
+                    + "\nReturn one complete valid JSON object. "
+                    "Follow the required six-field response structure."
+                ),
+                input=correction_input,
+                text={"format": {"type": "json_object"}}
+            )
+
+            raw_output = response.output_text
+
+        print(f"\n========== AI ATTEMPT {attempt + 1} ==========")
+        print(raw_output)
+        print("============================================\n")
 
         try:
-            if assistant_data["plan"] is None:
-                raise ValueError("Study plan is missing.")
+            assistant_data = json.loads(raw_output)
 
-            validated_plan = StudyPlan.model_validate(
-                assistant_data["plan"]
+            assistant_data = validate_assistant_response(
+                assistant_data
             )
 
-            if not validated_plan.exam_name.strip():
-                raise ValueError("Exam name cannot be empty.")
+            # Validation succeeded. Stop retrying.
+            break
 
-            if not validated_plan.tasks:
-                raise ValueError("Study plan must contain tasks.")
+        except (json.JSONDecodeError, ValueError, TypeError) as error:
 
-            # Validate the dates
-            date.fromisoformat(validated_plan.exam_date)
+            last_error = str(error)
+            previous_output = raw_output
 
-            for task in validated_plan.tasks:
-                date.fromisoformat(task.date)
+            print(f"Validation failed: {last_error}")
 
-                if not task.title.strip():
-                    raise ValueError("Task title cannot be empty.")
+            assistant_data = None
 
-                if not 1 <= task.hours <= 24:
-                    raise ValueError("Task hours must be between 1 and 24.")
 
-                if task.completed:
-                    raise ValueError("New tasks must be incomplete.")
-
-            assistant_data["plan"] = validated_plan.model_dump()
-
-        except (ValueError, TypeError) as error:
-            raise HTTPException(
-                status_code=502,
-                detail=f"Examly generated an invalid study plan: {error}"
+    # All attempts failed
+    if assistant_data is None:
+        raise HTTPException(
+            status_code=502,
+            detail=(
+                "Examly could not generate a valid response after "
+                f"3 attempts. Last error: {last_error}"
             )
+        )
 
-    else:
-        assistant_data["plan"] = None
 
     # Save the complete structured AI response
     assistant_message = json.dumps(
@@ -532,7 +1004,7 @@ def chat_with_ai(chat_request: ChatRequest):
         ensure_ascii=False
     )
 
-    save_chat_message(
+    assistant_message_id = save_chat_message(
         conversation_id,
         "assistant",
         assistant_message
@@ -555,4 +1027,72 @@ def chat_with_ai(chat_request: ChatRequest):
         connection.commit()
         connection.close()
 
-    return assistant_data
+    return {
+        **assistant_data,
+        "message_id": assistant_message_id
+    }
+
+@app.post("/api/conversations/{conversation_id}/messages/{message_id}/import")
+def import_chat_study_plan(
+    conversation_id: int,
+    message_id: int
+):
+    # Find the requested chat message
+    message = get_chat_message(conversation_id, message_id)
+
+    if message is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Chat message not found."
+        )
+
+    if message["role"] != "assistant":
+        raise HTTPException(
+            status_code=400,
+            detail="Only assistant messages can be imported."
+        )
+
+    # Read the structured AI response
+    try:
+        assistant_data = json.loads(message["content"])
+
+        if (
+            assistant_data.get("response_type") != "study_plan"
+            or assistant_data.get("plan") is None
+        ):
+            raise ValueError("This message does not contain a study plan.")
+
+        # Validate the plan using our existing StudyPlan model
+        validated_plan = StudyPlan.model_validate(
+            assistant_data["plan"]
+        )
+
+    except (json.JSONDecodeError, ValueError, TypeError) as error:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid study plan: {error}"
+        )
+
+    # Import the plan into the database
+    try:
+        result = import_study_plan_from_chat_message(
+            conversation_id,
+            message_id,
+            validated_plan.model_dump()
+        )
+
+    except ValueError as error:
+        raise HTTPException(
+            status_code=400,
+            detail=str(error)
+        )
+
+    return {
+        "message": (
+            "Study plan was already imported."
+            if result["already_imported"]
+            else "Study plan imported successfully."
+        ),
+        "plan_id": result["plan_id"],
+        "already_imported": result["already_imported"]
+    }

@@ -351,20 +351,24 @@ function displaySelectedPlan(plan) {
         // Connect the checkbox to its task description
         taskDescription.prepend(checkbox);
 
-        // Create an Edit button
+        // Create one form for editing all task details
         const editButton = document.createElement("button");
         editButton.textContent = "Edit";
         editButton.type = "button";
         editButton.classList.add("task-action-button");
 
-        const scheduleButton = document.createElement("button");
-        scheduleButton.textContent = "Edit date/hours";
-        scheduleButton.type = "button";
-        scheduleButton.classList.add("task-action-button");
-
         const scheduleForm = document.createElement("form");
-        scheduleForm.classList.add("task-schedule-form");
+        scheduleForm.classList.add("task-edit-form");
         scheduleForm.hidden = true;
+
+        const titleLabel = document.createElement("label");
+        titleLabel.textContent = "Task title";
+        const titleInput = document.createElement("input");
+        titleInput.type = "text";
+        titleInput.required = true;
+        titleInput.maxLength = 200;
+        titleInput.value = task.title;
+        titleLabel.appendChild(titleInput);
 
         const dateLabel = document.createElement("label");
         dateLabel.textContent = "Study date";
@@ -391,7 +395,7 @@ function displaySelectedPlan(plan) {
 
         const saveScheduleButton = document.createElement("button");
         saveScheduleButton.type = "submit";
-        saveScheduleButton.textContent = "Save schedule";
+        saveScheduleButton.textContent = "Save changes";
         saveScheduleButton.classList.add("task-action-button");
 
         const cancelScheduleButton = document.createElement("button");
@@ -402,18 +406,25 @@ function displaySelectedPlan(plan) {
             scheduleForm.hidden = true;
         });
 
+        scheduleForm.appendChild(titleLabel);
         scheduleForm.appendChild(dateLabel);
         scheduleForm.appendChild(hoursLabel);
         scheduleForm.appendChild(saveScheduleButton);
         scheduleForm.appendChild(cancelScheduleButton);
 
-        scheduleButton.addEventListener("click", function() {
+        editButton.addEventListener("click", function() {
             scheduleForm.hidden = !scheduleForm.hidden;
         });
 
         scheduleForm.addEventListener("submit", function(event) {
             event.preventDefault();
-            saveTaskSchedule(task, plan, dateInput.value, Number(hoursInput.value));
+            saveTaskDetails(
+                task,
+                plan,
+                titleInput.value,
+                dateInput.value,
+                Number(hoursInput.value)
+            );
         });
 
 
@@ -438,25 +449,6 @@ function displaySelectedPlan(plan) {
 
         });
 
-
-        // Add the Edit button beside the task
-        editButton.addEventListener("click", function() {
-            const newTitle = prompt("Enter the new task title:", task.title);
-
-            // Stop if the user cancels
-            if (newTitle === null) {
-                return;
-            }
-
-            // Check whether the title is empty
-            if (newTitle.trim() === "") {
-                alert("Task title cannot be empty.");
-                return;
-            }
-
-            // Save the new title
-            saveTaskTitle(task, newTitle.trim(), plan);
-        });
 
         // Save changes when the checkbox is clicked
         checkbox.addEventListener("change", async function() {
@@ -498,7 +490,6 @@ function displaySelectedPlan(plan) {
         taskItem.appendChild(taskDate);
         taskItem.appendChild(taskDescription);
         taskItem.appendChild(editButton);
-        taskItem.appendChild(scheduleButton);
         taskItem.appendChild(deleteButton);
         taskItem.appendChild(scheduleForm);
 
@@ -508,47 +499,13 @@ function displaySelectedPlan(plan) {
 
 }
 
-async function saveTaskTitle(task, newTitle, plan) {
-
-    try {
-
-        // Send the updated title to the backend
-        const response = await fetch(
-            `/api/tasks/${task.id}/title`,
-            {
-                method: "PUT",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({
-                    title: newTitle
-                })
-            }
-        );
-
-        // Check whether the request succeeded
-        if (!response.ok) {
-            throw new Error("Could not update task title.");
-        }
-
-        // Update the task in our local data
-        task.title = newTitle;
-
-        // Refresh the selected plan
-        displaySelectedPlan(plan);
-        displayStudyPlans();
-
-    } catch (error) {
-
-        console.error("Error updating task title:", error);
-
-        alert("Unable to save the new task title. Please try again.");
-
+async function saveTaskDetails(task, plan, title, date, hours) {
+    const trimmedTitle = title.trim();
+    if (!trimmedTitle) {
+        alert("Task title cannot be empty.");
+        return;
     }
 
-}
-
-async function saveTaskSchedule(task, plan, date, hours) {
     if (!date) {
         alert("Please select a study date.");
         return;
@@ -560,25 +517,30 @@ async function saveTaskSchedule(task, plan, date, hours) {
     }
 
     try {
-        const response = await fetch(`/api/tasks/${task.id}/schedule`, {
+        const response = await fetch(`/api/tasks/${task.id}/details`, {
             method: "PUT",
             headers: {
                 "Content-Type": "application/json"
             },
-            body: JSON.stringify({ date: date, hours: hours })
+            body: JSON.stringify({
+                title: trimmedTitle,
+                date: date,
+                hours: hours
+            })
         });
 
         if (!response.ok) {
-            throw new Error("Could not update task schedule.");
+            throw new Error("Could not update task details.");
         }
 
+        task.title = trimmedTitle;
         task.date = parseLocalDate(date);
         task.hours = hours;
         displaySelectedPlan(plan);
         displayStudyPlans();
     } catch (error) {
-        console.error("Error updating task schedule:", error);
-        alert("Unable to update the task schedule. Please try again.");
+        console.error("Error updating task details:", error);
+        alert("Unable to update the task. Please try again.");
     }
 }
 
@@ -896,6 +858,12 @@ async function loadStudyPlans() {
         // Display all saved study plans
         displayStudyPlans();
 
+        // Display all saved study plans
+        displayStudyPlans();
+
+        // Refresh the calendar using the latest saved plans
+        displayCalendar();
+
     } catch (error) {
         console.error("Error loading study plans:", error);
         alert("Unable to load your study plans. Please try again.");
@@ -963,8 +931,12 @@ async function sendMessage() {
 
         const data = await response.json();
 
-        // Display Examly's response
-        addChatMessage(data.reply, "assistant");
+        // Display Examly's response and any generated study plan
+        displayAssistantResponse(
+            data,
+            currentConversationId,
+            data.message_id
+        );
 
         // Refresh the conversation sidebar
         await loadConversations();
@@ -1100,12 +1072,36 @@ async function openConversation(conversationId) {
         chatbotWelcome.hidden = true;
 
         // Display all previously saved messages
-        data.messages.forEach(message => {
+        data.messages.forEach(function(message) {
 
-            addChatMessage(
-                message.content,
-                message.role
-            );
+            // User messages are still displayed as ordinary text
+            if (message.role === "user") {
+                addChatMessage(message.content, "user");
+                return;
+            }
+
+            // Try to interpret saved assistant messages as structured JSON
+            try {
+                const assistantData = JSON.parse(message.content);
+
+                if (
+                    assistantData.response_type &&
+                    assistantData.reply
+                ) {
+                    displayAssistantResponse(
+                        assistantData,
+                        conversationId,
+                        message.id,
+                        message.imported_plan_id
+                    );
+                } else {
+                    addChatMessage(message.content, "assistant");
+                }
+
+            } catch (error) {
+                // Older assistant messages may be ordinary text
+                addChatMessage(message.content, "assistant");
+            }
 
         });
 
@@ -1194,5 +1190,133 @@ function addChatMessage(message, sender) {
     chatMessages.appendChild(messageDiv);
 
     // Scroll to the newest message
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+}
+
+function displayAssistantResponse(
+    assistantData,
+    conversationId,
+    messageId,
+    importedPlanId = null
+) {
+    // Display the assistant's written reply first
+    addChatMessage(assistantData.reply, "assistant");
+
+    // If the AI did not generate a study plan, stop here
+    if (
+        assistantData.response_type !== "study_plan" ||
+        !assistantData.plan
+    ) {
+        return;
+    }
+
+    const plan = assistantData.plan;
+
+    // Create a container for the proposed study plan
+    const planCard = document.createElement("div");
+    planCard.classList.add("chat-message", "assistant-message");
+
+    const cardContent = document.createElement("div");
+    cardContent.classList.add("message-content");
+
+    const planTitle = document.createElement("h3");
+    planTitle.textContent = plan.exam_name;
+
+    const examDate = document.createElement("p");
+    examDate.textContent = "Exam date: " + plan.exam_date;
+
+    const studyHours = document.createElement("p");
+    studyHours.textContent =
+        "Available study time: " + plan.study_hours + " hours per day";
+
+    const taskHeading = document.createElement("h4");
+    taskHeading.textContent = "Your proposed study tasks";
+
+    const taskList = document.createElement("ul");
+
+    plan.tasks.forEach(function(task) {
+        const taskItem = document.createElement("li");
+
+        taskItem.textContent =
+            task.date + ": " + task.title +
+            " (" + task.hours + " hours)";
+
+        taskList.appendChild(taskItem);
+    });
+
+    const importStatus = document.createElement("p");
+
+    const importButton = document.createElement("button");
+    importButton.type = "button";
+    importButton.classList.add("import-plan-button");
+
+    // Check whether this plan has already been imported
+    if (importedPlanId !== null && importedPlanId !== undefined) {
+        importButton.textContent = "Already imported";
+        importButton.disabled = true;
+        importStatus.textContent =
+            "This study plan is already saved in Study Plans.";
+    } else {
+        importButton.textContent = "Import to Study Plans";
+
+        importButton.addEventListener("click", async function() {
+            importButton.disabled = true;
+            importButton.textContent = "Importing...";
+
+            try {
+                const response = await fetch(
+                    `/api/conversations/${conversationId}/messages/${messageId}/import`,
+                    {
+                        method: "POST"
+                    }
+                );
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(
+                        data.detail || "Could not import the study plan."
+                    );
+                }
+
+                importButton.textContent = "Already imported";
+                importStatus.textContent =
+                    "Your study plan has been saved successfully!";
+
+                // Refresh the saved study plans and calendar
+                await loadStudyPlans();
+
+            } catch (error) {
+                console.error("Importing study plan error:", error);
+
+                importButton.disabled = false;
+                importButton.textContent = "Import to Study Plans";
+
+                importStatus.textContent =
+                    "Unable to import the plan. Please try again.";
+
+                alert(error.message);
+            }
+        });
+
+        // A message ID is required by the import endpoint
+        if (!messageId) {
+            importButton.disabled = true;
+            importStatus.textContent =
+                "This plan cannot be imported because its message ID is missing.";
+        }
+    }
+
+    cardContent.appendChild(planTitle);
+    cardContent.appendChild(examDate);
+    cardContent.appendChild(studyHours);
+    cardContent.appendChild(taskHeading);
+    cardContent.appendChild(taskList);
+    cardContent.appendChild(importButton);
+    cardContent.appendChild(importStatus);
+
+    planCard.appendChild(cardContent);
+    chatMessages.appendChild(planCard);
+
     chatMessages.scrollTop = chatMessages.scrollHeight;
 }
